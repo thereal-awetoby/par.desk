@@ -1,0 +1,181 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { getAssetDetail, getAssets, getPriceSeries, KIND_LABEL } from "@/lib/coingecko";
+import DetailChart from "@/components/DetailChart";
+import AssetAvatar from "@/components/AssetAvatar";
+import Sparkline from "@/components/Sparkline";
+import BackNav from "@/components/BackNav";
+import { usd, compact, pct, num } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const d = await getAssetDetail(id).catch(() => null);
+  return { title: d ? `${d.name} (${d.symbol.toUpperCase()}) — StockChain` : "Asset — StockChain" };
+}
+
+function stripHtml(html: string | null | undefined): string {
+  if (!html) return "";
+  return html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+}
+
+function fmtDate(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="stat-cell">
+      <div className="lbl">{label}</div>
+      <div className="val">{value}</div>
+      {sub && <div className="sub">{sub}</div>}
+    </div>
+  );
+}
+
+export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const d = await getAssetDetail(id).catch(() => null);
+  if (!d) notFound();
+
+  const [relatedAssets, sparkSeries] = await Promise.all([
+    getAssets(d.kind).catch(() => []),
+    getPriceSeries(d.id, 7).catch(() => null),
+  ]);
+  const spark = sparkSeries?.points.map((p) => p.v) ?? [];
+  const related = relatedAssets
+    .filter((a) => a.id !== d.id)
+    .sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0))
+    .slice(0, 4);
+
+  const chains = d.platforms.length ? d.platforms : ["—"];
+  const description = stripHtml(d.description);
+
+  return (
+    <div className="wrap asset-page" style={{ padding: "32px 24px 72px" }}>
+      <BackNav
+        href="/markets"
+        label="All markets"
+        crumbs={[
+          { label: "Markets", href: "/markets" },
+          { label: KIND_LABEL[d.kind] ?? d.kind, href: "/markets" },
+          { label: d.symbol.toUpperCase() },
+        ]}
+      />
+
+      {/* Head */}
+      <div className="detail-head">
+        <AssetAvatar src={d.image} name={d.name} symbol={d.symbol} size={56} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 className="detail-name">{d.name} <span className="detail-symbol">{d.symbol.toUpperCase()}</span></h1>
+          <div className="detail-tags">
+            <span className="badge ink">{KIND_LABEL[d.kind] ?? d.kind}</span>
+            {chains.map((c) => <span key={c} className="badge muted">{c === "solana" ? "Solana" : c}</span>)}
+            {d.marketCapRank != null && <span className="badge lime">Rank #{d.marketCapRank}</span>}
+          </div>
+        </div>
+        <div className="detail-price">
+          <span className="big">{usd(d.price)}</span>
+          <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
+        </div>
+      </div>
+
+      {/* Chart + stats */}
+      <div className="detail-grid">
+        <div className="card" style={{ padding: "22px 22px 14px" }}>
+          <DetailChart id={d.id} />
+        </div>
+        <div className="card" style={{ padding: "22px" }}>
+          <h3 className="card-title">Market stats</h3>
+          <div className="stat-grid">
+            <Stat label="Market cap" value={compact(d.marketCap)} />
+            <Stat label="24h volume" value={compact(d.volume)} />
+            <Stat label="FDV" value={d.fdv ? compact(d.fdv) : "—"} />
+            <Stat label="Circulating supply" value={d.supply ? num(d.supply) : "—"} />
+            <Stat label="24h high" value={usd(d.high24h)} />
+            <Stat label="24h low" value={usd(d.low24h)} />
+            <Stat label="All-time high" value={usd(d.ath)} sub={`${fmtDate(d.athDate)} · ${pct(d.athChangePct)}`} />
+            <Stat label="All-time low" value={usd(d.atl)} sub={`${fmtDate(d.atlDate)} · ${pct(d.atlChangePct)}`} />
+          </div>
+        </div>
+      </div>
+
+      {/* Performance row */}
+      <div className="card" style={{ padding: "18px 22px", marginTop: 20, display: "flex", gap: 28, flexWrap: "wrap" }}>
+        {([["24h", d.change24h], ["7d", d.change7d], ["30d", d.change30d]] as const).map(([label, v]) => (
+          <div key={label}>
+            <div className="stat-lbl">{label}</div>
+            <div className="stat-val" style={{ color: (v ?? 0) >= 0 ? "#1e7a46" : "#b3402e" }}>{pct(v)}</div>
+          </div>
+        ))}
+        <div style={{ marginLeft: "auto", minWidth: 220 }}>
+          <Sparkline values={spark} width={220} height={44} up={(spark[0] ?? 0) <= (spark[spark.length - 1] ?? 0)} />
+          <div className="stat-lbl" style={{ marginTop: 6 }}>7-day trend</div>
+        </div>
+      </div>
+
+      {/* About */}
+      <div className="detail-grid" style={{ marginTop: 20 }}>
+        <div className="card" style={{ padding: "22px" }}>
+          <h3 className="card-title">About {d.name}</h3>
+          {description ? (
+            <p className="about-text">
+              {description.length > 900 ? description.slice(0, 900) + "…" : description}
+            </p>
+          ) : (
+            <p className="about-text" style={{ color: "var(--muted)" }}>No description available from the data provider yet.</p>
+          )}
+          {d.website && (
+            <a href={d.website} target="_blank" rel="noreferrer" className="btn btn-ghost" style={{ marginTop: 14, display: "inline-flex" }}>Official website ↗</a>
+          )}
+        </div>
+        <div className="card" style={{ padding: "22px" }}>
+          <h3 className="card-title">Compare with</h3>
+          <p className="about-text" style={{ marginBottom: 14 }}>
+            See how {d.symbol.toUpperCase()} moves against crypto and other tokenized assets on one normalized chart.
+          </p>
+          <Link href={`/compare?ids=${encodeURIComponent([d.id, "bitcoin", "solana", "sp500-xstock"].join(","))}`} className="btn btn-ink" style={{ display: "inline-flex" }}>
+            Open in compare
+          </Link>
+        </div>
+      </div>
+
+      {/* Related */}
+      {related.length > 0 && (
+        <div style={{ marginTop: 32 }}>
+          <h3 className="card-title" style={{ marginBottom: 14 }}>More {KIND_LABEL[d.kind].toLowerCase()}</h3>
+          <div className="grid-4">
+            {related.map((a) => (
+              <Link key={a.id} href={`/asset/${encodeURIComponent(a.id)}`} className="card related-card">
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                  <AssetAvatar src={a.image} name={a.name} symbol={a.symbol} size={30} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.name}</div>
+                    <div className="asset-tick">{a.symbol.toUpperCase()}</div>
+                  </div>
+                </div>
+                <div className="mono" style={{ fontSize: 16, fontVariantNumeric: "tabular-nums" }}>{usd(a.price)}</div>
+                <div style={{ marginTop: 6 }}><span className={`delta ${((a.change24h ?? 0) >= 0) ? "up" : "down"}`} style={{ color: (a.change24h ?? 0) >= 0 ? "#1e7a46" : "#b3402e" }}>{pct(a.change24h)}</span></div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Sticky mobile action bar */}
+      <div className="mobile-bar">
+        <div className="mb-price">
+          <span className="big">{usd(d.price)}</span>
+          <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
+        </div>
+        <Link href={`/compare?ids=${encodeURIComponent([d.id, "bitcoin", "solana", "sp500-xstock"].join(","))}`} className="btn btn-lime mb-btn">
+          Open in compare
+        </Link>
+      </div>
+    </div>
+  );
+}

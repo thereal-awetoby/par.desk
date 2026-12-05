@@ -1,0 +1,13 @@
+{
+  "name": "stockchain",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @stockchain/web",
+    "build": "npm run build -w @stockchain/web",
+    "typecheck": "npm run typecheck -w @stockchain/web",
+    "start": "npm run start -w @stockchain/web"
+  }
+}
