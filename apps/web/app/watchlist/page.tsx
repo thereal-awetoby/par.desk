@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getAssets } from "@/lib/coingecko";
 import { KINDS } from "@/lib/home";
 import type { Asset } from "@/lib/types";
-import Reveal from "@/components/Reveal";
+import PageBand from "@/components/PageBand";
 import WatchlistView from "@/components/WatchlistView";
 
 export const dynamic = "force-dynamic";
@@ -15,15 +15,11 @@ export default async function WatchlistPage() {
   for (const a of lists.flat()) if (!byId.has(a.id)) byId.set(a.id, a);
 
   return (
-    <div className="wrap" style={{ padding: "48px 24px 72px" }}>
-      <Reveal>
-        <p className="eyebrow">Watchlist</p>
-        <h1 className="page-title">Assets you follow</h1>
-        <p className="page-sub">Prices for the assets you add. The list is saved in this browser.</p>
-      </Reveal>
-      <div style={{ marginTop: 28 }}>
+    <>
+      <PageBand back="/app" eyebrow="Watchlist" title="Assets you follow" sub="Prices for the assets you add. The list is saved in this browser." />
+      <div className="wrap page-body">
         <WatchlistView assets={[...byId.values()]} />
       </div>
-    </div>
+    </>
   );
 }

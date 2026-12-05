@@ -9,20 +9,16 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
   }, [error]);
 
   return (
-    <div style={{ minHeight: "70vh", display: "grid", placeItems: "center", textAlign: "center", padding: 24 }}>
-      <div>
+    <section className="band band-full">
+      <div className="wrap band-inner">
         <p className="eyebrow">Error</p>
-        <h1 style={{ fontFamily: "var(--serif)", fontSize: 48, fontWeight: 560, letterSpacing: "-0.02em", margin: "10px 0 12px" }}>
-          This page didn’t load.
-        </h1>
-        <p style={{ color: "var(--muted)", maxWidth: 420, margin: "0 auto 28px" }}>
-          The data for this page didn’t come through. Try again, or go back to the markets.
-        </p>
-        <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-ink" onClick={() => retry()}>Try again</button>
-          <Link href="/markets" className="btn btn-ghost">Explore markets</Link>
+        <h1 className="page-title">This page didn’t load.</h1>
+        <p className="page-sub">The data for this page didn’t come through. Try again, or go back to the markets.</p>
+        <div className="band-ctas">
+          <button type="button" className="btn btn-lime" onClick={() => retry()}>Try again</button>
+          <Link href="/markets" className="btn btn-ghost-light">Explore markets</Link>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Reveal from "@/components/Reveal";
+import PageBand from "@/components/PageBand";
 
 export const metadata: Metadata = { title: "Research — Par" };
 
@@ -62,55 +62,55 @@ const TERMS: { term: string; def: string }[] = [
 
 export default function ResearchPage() {
   return (
-    <div className="wrap" style={{ padding: "48px 24px 72px" }}>
-      <Reveal>
-        <p className="eyebrow">Research</p>
-        <h1 className="page-title">How tokenized assets work</h1>
-        <p className="page-sub">
-          Short guides to the tokenized stocks, ETFs and gold on Par, and to the numbers shown for them.
-        </p>
-      </Reveal>
-
-      <section aria-labelledby="guides-title" style={{ marginTop: 48 }}>
-        <h2 id="guides-title" className="research-h2">Guides</h2>
-        <div className="guide-grid">
-          {GUIDES.map((g) => (
-            <article key={g.title} className="card guide-card">
-              <h3>{g.title}</h3>
-              {Array.isArray(g.body) ? (
-                <ul>
-                  {g.body.map((item) => (
-                    <li key={item.label}>
-                      <strong>{item.label}:</strong> {item.text}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="about-text">{g.body}</p>
-              )}
-              {g.source && (
-                <a href={g.source.href} target="_blank" rel="noreferrer" className="guide-source">
-                  Source: {g.source.label} ↗
-                </a>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section aria-labelledby="terms-title" style={{ marginTop: 56 }}>
-        <h2 id="terms-title" className="research-h2">How Par measures it</h2>
-        <div className="card">
-          <dl className="glossary">
-            {TERMS.map((t) => (
-              <div key={t.term} className="glossary-row">
-                <dt>{t.term}</dt>
-                <dd>{t.def}</dd>
-              </div>
+    <>
+      <PageBand
+        back="/app"
+        eyebrow="Research"
+        title="How tokenized assets work"
+        sub="Short guides to the tokenized stocks, ETFs and gold on Par, and to the numbers shown for them."
+      />
+      <div className="wrap page-body">
+        <section aria-labelledby="guides-title" style={{ marginTop: 8 }}>
+          <h2 id="guides-title" className="research-h2">Guides</h2>
+          <div className="guide-grid">
+            {GUIDES.map((g) => (
+              <article key={g.title} className="card guide-card">
+                <h3>{g.title}</h3>
+                {Array.isArray(g.body) ? (
+                  <ul>
+                    {g.body.map((item) => (
+                      <li key={item.label}>
+                        <strong>{item.label}:</strong> {item.text}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="about-text">{g.body}</p>
+                )}
+                {g.source && (
+                  <a href={g.source.href} target="_blank" rel="noreferrer" className="guide-source">
+                    Source: {g.source.label} ↗
+                  </a>
+                )}
+              </article>
             ))}
-          </dl>
-        </div>
-      </section>
-    </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="terms-title" style={{ marginTop: 56 }}>
+          <h2 id="terms-title" className="research-h2">How Par measures it</h2>
+          <div className="card">
+            <dl className="glossary">
+              {TERMS.map((t) => (
+                <div key={t.term} className="glossary-row">
+                  <dt>{t.term}</dt>
+                  <dd>{t.def}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+      </div>
+    </>
   );
 }
