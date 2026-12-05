@@ -39,22 +39,30 @@ function sortVal(a: Asset, k: SortKey): number | string {
 export default function MarketsExplorer({
   assets,
   initialKind = "all",
+  initialQuery = "",
   focusSearch = false,
 }: {
   assets: Asset[];
   /** Tab to open on, from /markets?kind=… */
   initialKind?: AssetKind | "all";
-  /** Focus the search box, from the header search button (/markets?focus=search). */
+  /** Search text to start with, from the header search bar (/markets?q=…). */
+  initialQuery?: string;
+  /** Focus the search box, from the header search bar with nothing typed (/markets?focus=search). */
   focusSearch?: boolean;
 }) {
   const [kind, setKind] = useState<AssetKind | "all">(initialKind);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "marketCap", dir: -1 });
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (focusSearch) searchRef.current?.focus();
   }, [focusSearch]);
+
+  // A new search from the header while already on this page.
+  useEffect(() => {
+    setQ(initialQuery);
+  }, [initialQuery]);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();

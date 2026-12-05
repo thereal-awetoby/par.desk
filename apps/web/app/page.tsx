@@ -93,34 +93,18 @@ export default async function LandingPage() {
             <div className="hero-stat"><div className="k">RWA market cap</div><div className="v"><CountUp value={rwaMcap} /></div><div className="d">All chains, not only Solana</div></div>
             <div className="hero-stat"><div className="k">RWA 24h volume</div><div className="v"><CountUp value={rwaVolume} /></div><div className="d">All venues CoinGecko tracks</div></div>
           </div>
+
+          <CompareSection defaultDays={30} />
+          <div className="l-hero-more">
+            <Link href="/compare" className="btn btn-ghost-light">Curate your own basket<ArrowIcon /></Link>
+          </div>
         </div>
       </section>
 
       <TickerStrip items={ticker} />
 
-      {/* Live chart */}
-      <section className="section">
-        <div className="wrap">
-          <Reveal>
-            <div className="section-head center">
-              <p className="eyebrow" style={{ justifyContent: "center" }}>The live demo</p>
-              <h2 className="section-title">One live chart.<br />Both worlds.</h2>
-              <p className="section-lede">
-                Every series is indexed to 100, so a tokenized stock and bitcoin can be read on the same scale. This is real data, refreshing as the market moves.
-              </p>
-            </div>
-          </Reveal>
-          <Reveal delay={100}>
-            <CompareSection defaultDays={30} />
-          </Reveal>
-          <div style={{ marginTop: 22, textAlign: "center" }}>
-            <Link href="/compare" className="btn btn-ghost">Curate your own basket<ArrowIcon /></Link>
-          </div>
-        </div>
-      </section>
-
       {/* Asset universe */}
-      <section className="section" style={{ paddingTop: 24 }}>
+      <section className="section">
         <div className="wrap">
           <Reveal>
             <div className="section-head">
