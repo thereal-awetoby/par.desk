@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const d = await getAssetDetail(id).catch(() => null);
-  return { title: d ? `${d.name} (${d.symbol.toUpperCase()}) — StockChain` : "Asset — StockChain" };
+  return { title: d ? `${d.name} (${d.symbol.toUpperCase()}) — Par` : "Asset — Par" };
 }
 
 function stripHtml(html: string | null | undefined): string {
@@ -55,6 +55,8 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
     .slice(0, 4);
 
   const chains = d.platforms.length ? d.platforms : ["—"];
+  const moreChains = Math.max(0, chains.length - 4);
+  const compareHref = `/compare?ids=${encodeURIComponent([...new Set([d.id, "bitcoin", "solana", "sp500-xstock"])].join(","))}`;
   const description = stripHtml(d.description);
 
   return (
@@ -64,7 +66,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         label="All markets"
         crumbs={[
           { label: "Markets", href: "/markets" },
-          { label: KIND_LABEL[d.kind] ?? d.kind, href: "/markets" },
+          { label: KIND_LABEL[d.kind] ?? d.kind, href: `/markets?kind=${d.kind}` },
           { label: d.symbol.toUpperCase() },
         ]}
       />
@@ -76,7 +78,8 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
           <h1 className="detail-name">{d.name} <span className="detail-symbol">{d.symbol.toUpperCase()}</span></h1>
           <div className="detail-tags">
             <span className="badge ink">{KIND_LABEL[d.kind] ?? d.kind}</span>
-            {chains.map((c) => <span key={c} className="badge muted">{c === "solana" ? "Solana" : c}</span>)}
+            {chains.slice(0, 4).map((c) => <span key={c} className="badge muted">{c}</span>)}
+            {moreChains > 0 && <span className="badge muted">+{moreChains} more</span>}
             {d.marketCapRank != null && <span className="badge lime">Rank #{d.marketCapRank}</span>}
           </div>
         </div>
@@ -156,7 +159,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
           <p className="about-text" style={{ marginBottom: 14 }}>
             See how {d.symbol.toUpperCase()} moves against crypto and other tokenized assets on one normalized chart.
           </p>
-          <Link href={`/compare?ids=${encodeURIComponent([d.id, "bitcoin", "solana", "sp500-xstock"].join(","))}`} className="btn btn-ink" style={{ display: "inline-flex" }}>
+          <Link href={compareHref} className="btn btn-ink" style={{ display: "inline-flex" }}>
             Open in compare
           </Link>
         </div>
@@ -190,7 +193,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
           <span className="big">{usd(d.price)}</span>
           <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
         </div>
-        <Link href={`/compare?ids=${encodeURIComponent([d.id, "bitcoin", "solana", "sp500-xstock"].join(","))}`} className="btn btn-lime mb-btn">
+        <Link href={compareHref} className="btn btn-lime mb-btn">
           Open in compare
         </Link>
       </div>

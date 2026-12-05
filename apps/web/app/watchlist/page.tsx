@@ -6,7 +6,7 @@ import Reveal from "@/components/Reveal";
 import WatchlistView from "@/components/WatchlistView";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Watchlist — StockChain" };
+export const metadata: Metadata = { title: "Watchlist — Par" };
 
 export default async function WatchlistPage() {
   const lists = await Promise.all(KINDS.map((k) => getAssets(k).catch(() => [] as Asset[])));

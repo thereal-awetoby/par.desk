@@ -5,7 +5,7 @@ import Reveal from "@/components/Reveal";
 import type { AssetKind } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Markets — StockChain" };
+export const metadata: Metadata = { title: "Markets — Par" };
 
 export default async function MarketsPage({ searchParams }: { searchParams: Promise<{ kind?: string; focus?: string }> }) {
   const kinds: AssetKind[] = ["stock", "etf", "commodity", "crypto"];

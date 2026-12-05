@@ -1,7 +1,7 @@
 "use client";
 import { useId } from "react";
 import { toggleWatch, useWatchlist, WATCHLIST_KEY } from "@/lib/watchlist";
-import InlineScript from "./InlineScript";
+import InlineScript, { js } from "./InlineScript";
 
 const LABEL_OFF = "Add to watchlist";
 const LABEL_ON = "On watchlist";
@@ -13,9 +13,6 @@ function StarIcon() {
     </svg>
   );
 }
-
-/** A value embedded in the inline script; "<" is escaped so it can't close the tag. */
-const js = (v: string) => JSON.stringify(v).replace(/</g, "\\u003c");
 
 export default function WatchButton({ id }: { id: string }) {
   const ids = useWatchlist();

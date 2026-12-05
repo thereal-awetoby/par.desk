@@ -3,11 +3,11 @@ import CompareSection from "@/components/CompareSection";
 import Reveal from "@/components/Reveal";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Compare — StockChain" };
+export const metadata: Metadata = { title: "Compare — Par" };
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string }> }) {
   const sp = await searchParams;
-  const ids = sp.ids ? sp.ids.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6) : undefined;
+  const ids = sp.ids ? [...new Set(sp.ids.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 6) : undefined;
 
   return (
     <div className="wrap" style={{ padding: "48px 24px 72px" }}>

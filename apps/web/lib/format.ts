@@ -3,7 +3,7 @@ export function usd(n: number | null | undefined, digits = 2): string {
   const abs = Math.abs(n);
   if (abs >= 1_000_000_000) return `$${(n / 1_000_000_000).toFixed(2)}B`;
   if (abs >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (abs >= 1_000) return `$${n.toLocaleString("en-US", { maximumFractionDigits: digits })}`;
+  if (abs >= 1_000) return `$${n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
   if (abs >= 1) return `$${n.toFixed(digits)}`;
   if (abs >= 0.01) return `$${n.toFixed(4)}`;
   return `$${n.toPrecision(3)}`;

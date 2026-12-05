@@ -8,11 +8,11 @@ import AssetAvatar from "./AssetAvatar";
 import Sparkline from "./Sparkline";
 import Reveal from "./Reveal";
 
-export const DEFAULT_IDS = ["nvidia-xstock", "sp500-xstock", "tether-gold", "bitcoin", "solana"];
+export const DEFAULT_IDS = ["nvidia-xstock", "sp500-xstock", "gold-xstock", "bitcoin", "solana"];
 
 const PRESETS: { label: string; ids: string[] }[] = [
   { label: "Stocks vs crypto", ids: ["nvidia-xstock", "sp500-xstock", "bitcoin", "ethereum"] },
-  { label: "Gold & majors", ids: ["tether-gold", "pax-gold", "bitcoin", "solana"] },
+  { label: "Gold & majors", ids: ["gold-xstock", "bitcoin", "ethereum", "solana"] },
   { label: "Tech basket", ids: ["nvidia-xstock", "sp500-xstock", "nasdaq-xstock", "bitcoin", "solana"] },
 ];
 
@@ -53,9 +53,6 @@ export default function CompareSection({
 
   // load full asset list once for picker + meta
   useEffect(() => {
-    if (!showPicker && initialIds.length <= 6) {
-      // still need meta for summary cards; load the specific kinds lazily via compare names
-    }
     let alive = true;
     const kinds: ("stock" | "etf" | "commodity" | "crypto")[] = ["stock", "etf", "commodity", "crypto"];
     Promise.all(kinds.map((k) => fetch(`/api/assets?kind=${k}`).then((r) => r.json()).catch(() => ({ assets: [] }))))
@@ -69,7 +66,7 @@ export default function CompareSection({
       })
       .catch(() => {});
     return () => { alive = false; };
-  }, [showPicker, initialIds.length]);
+  }, []);
 
   const toggle = useCallback((id: string) => {
     setIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 6 ? prev : [...prev, id]));
