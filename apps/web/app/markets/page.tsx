@@ -7,10 +7,11 @@ import type { AssetKind } from "@/lib/types";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Markets — StockChain" };
 
-export default async function MarketsPage() {
+export default async function MarketsPage({ searchParams }: { searchParams: Promise<{ kind?: string; focus?: string }> }) {
   const kinds: AssetKind[] = ["stock", "etf", "commodity", "crypto"];
-  const results = await Promise.all(kinds.map((k) => getAssets(k).catch(() => [])));
+  const [sp, results] = await Promise.all([searchParams, Promise.all(kinds.map((k) => getAssets(k).catch(() => [])))]);
   const assets = results.flat();
+  const initialKind = kinds.find((k) => k === sp.kind) ?? "all";
 
   return (
     <div className="wrap" style={{ padding: "48px 24px 72px" }}>
@@ -24,7 +25,7 @@ export default async function MarketsPage() {
       {/* No Reveal wrapper here: the explorer grows far taller than the
           viewport, so IntersectionObserver would never release it from opacity:0. */}
       <div style={{ marginTop: 28 }}>
-        <MarketsExplorer assets={assets} />
+        <MarketsExplorer assets={assets} initialKind={initialKind} focusSearch={sp.focus === "search"} />
       </div>
     </div>
   );

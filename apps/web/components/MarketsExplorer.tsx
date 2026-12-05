@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Asset, AssetKind } from "@/lib/types";
 import { usd, pct, compact, num } from "@/lib/format";
@@ -36,10 +36,25 @@ function sortVal(a: Asset, k: SortKey): number | string {
   }
 }
 
-export default function MarketsExplorer({ assets }: { assets: Asset[] }) {
-  const [kind, setKind] = useState<AssetKind | "all">("all");
+export default function MarketsExplorer({
+  assets,
+  initialKind = "all",
+  focusSearch = false,
+}: {
+  assets: Asset[];
+  /** Tab to open on, from /markets?kind=… */
+  initialKind?: AssetKind | "all";
+  /** Focus the search box, from the header search button (/markets?focus=search). */
+  focusSearch?: boolean;
+}) {
+  const [kind, setKind] = useState<AssetKind | "all">(initialKind);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "marketCap", dir: -1 });
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusSearch) searchRef.current?.focus();
+  }, [focusSearch]);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -88,7 +103,7 @@ export default function MarketsExplorer({ assets }: { assets: Asset[] }) {
         <div style={{ marginLeft: "auto" }}>
           <div className="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-            <input placeholder="Search assets…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search assets" />
+            <input ref={searchRef} placeholder="Search assets…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search assets" />
           </div>
         </div>
       </div>
@@ -105,13 +120,13 @@ export default function MarketsExplorer({ assets }: { assets: Asset[] }) {
               <thead>
                 <tr>
                   {th("name", "Asset")}
-                  <th>Type</th>
+                  <th className="hide-mobile">Type</th>
                   {th("price", "Price", "num")}
-                  {th("change24h", "24h", "num")}
-                  {th("change7d", "7d", "num")}
-                  {th("change30d", "30d", "num")}
-                  {th("marketCap", "Market cap", "num")}
-                  <th className="num">Last 7d</th>
+                  {th("change24h", "24h", "num hide-mobile")}
+                  {th("change7d", "7d", "num hide-mobile")}
+                  {th("change30d", "30d", "num hide-mobile")}
+                  {th("marketCap", "Market cap", "num hide-mobile")}
+                  <th className="num hide-mobile">Last 7d</th>
                 </tr>
               </thead>
               <tbody>
@@ -128,13 +143,17 @@ export default function MarketsExplorer({ assets }: { assets: Asset[] }) {
                         </Link>
                       </div>
                     </td>
-                    <td><span className={`badge ${a.world === "rwa" ? "ink" : "lime"}`}>{KIND_BADGE[a.kind]}</span></td>
-                    <td className="num">{usd(a.price)}</td>
-                    <td className="num"><Delta v={a.change24h} /></td>
-                    <td className="num"><Delta v={a.change7d} /></td>
-                    <td className="num"><Delta v={a.change30d} /></td>
-                    <td className="num">{compact(a.marketCap)}</td>
+                    <td className="hide-mobile"><span className={`badge ${a.world === "rwa" ? "ink" : "lime"}`}>{KIND_BADGE[a.kind]}</span></td>
                     <td className="num">
+                      {usd(a.price)}
+                      {/* on phones the 24h column is hidden and the change sits under the price */}
+                      <div className="show-mobile" style={{ marginTop: 2 }}><Delta v={a.change24h} /></div>
+                    </td>
+                    <td className="num hide-mobile"><Delta v={a.change24h} /></td>
+                    <td className="num hide-mobile"><Delta v={a.change7d} /></td>
+                    <td className="num hide-mobile"><Delta v={a.change30d} /></td>
+                    <td className="num hide-mobile">{compact(a.marketCap)}</td>
+                    <td className="num hide-mobile">
                       <Sparkline values={a.spark} width={110} height={30} up={(a.change7d ?? 0) >= 0} />
                     </td>
                   </tr>

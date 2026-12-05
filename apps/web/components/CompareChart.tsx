@@ -87,7 +87,8 @@ export default function CompareChart({
     const step = niceStep(dom.vMin, dom.vMax, 4);
     const ticks: number[] = [];
     const start = Math.ceil(dom.vMin / step) * step;
-    for (let v = start; v <= dom.vMax + step * 0.5; v += step) ticks.push(v);
+    // Stop at the top of the range: a tick above it would sit outside the plot and get its label cut off.
+    for (let v = start; v <= dom.vMax; v += step) ticks.push(v);
     return ticks.slice(0, 7);
   }, [dom]);
 

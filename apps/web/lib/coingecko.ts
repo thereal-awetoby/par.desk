@@ -314,15 +314,14 @@ export async function getCompareSeries(ids: string[], days: number): Promise<{
   const meta = new Map<string, Asset>();
   for (const a of lists.flat()) if (!meta.has(a.id)) meta.set(a.id, a);
 
-  // filter nulls, assign colors by stable hash of id
-  const palette = ["#D8FF3E", "#5EC8F8", "#FF8A5C", "#B794F6", "#4ADE80", "#FACC15", "#F472B6", "#7DD3FC"];
+  // Colors go by position in `ids`, so two lines never share a color (a hash of the id could
+  // collide) and hiding a line in the legend leaves the others unchanged. The first five are
+  // the easiest to tell apart, which covers the default basket.
+  const palette = ["#D8FF3E", "#5EC8F8", "#FF8A5C", "#B794F6", "#4ADE80", "#F472B6", "#FACC15", "#7DD3FC"];
   const out = series
     .filter((s): s is NonNullable<typeof s> => !!s)
-    .map((s, i) => {
-      let h = 0;
-      for (let j = 0; j < s.rid.length; j++) h = (h * 31 + s.rid.charCodeAt(j)) >>> 0;
-      const color = palette[h % palette.length];
-      const _ = i; // keep index for stable ordering fallback
+    .map((s) => {
+      const color = palette[ids.indexOf(s.rid) % palette.length];
       const m = meta.get(s.rid);
       return {
         id: s.rid,
