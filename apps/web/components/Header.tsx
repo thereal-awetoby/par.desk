@@ -79,9 +79,9 @@ export default function Header() {
               Open app<ArrowIcon />
             </Link>
           )}
-          <button type="button" className="icon-btn" aria-label="Search" onClick={() => { window.location.href = "/markets"; }}>
+          <Link href="/markets?focus=search" className="icon-btn" aria-label="Search assets">
             <SearchIcon />
-          </button>
+          </Link>
           <button type="button" className="icon-btn nav-toggle" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
             {open ? <CloseIcon /> : <MenuIcon />}
           </button>

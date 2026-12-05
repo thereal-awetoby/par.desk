@@ -440,7 +440,8 @@ table.data td.price, table.data td.chg, table.data td.cap { font-family: var(--m
 
 /* ---------- footer ---------- */
 .footer { background: var(--dark); color: #a79b85; border-top: 1px solid var(--dark-line); }
-.footer-inner { padding: 56px 0 32px; }
+/* top and bottom only, so the .wrap side padding still applies on narrow screens */
+.footer-inner { padding-top: 56px; padding-bottom: 32px; }
 .footer-top { display: flex; justify-content: space-between; gap: 40px; flex-wrap: wrap; }
 .footer-brand .logo-word { color: #f5f0e2; }
 .footer-tag { margin-top: 12px; font-size: 13px; max-width: 34ch; color: #8b8171; }
@@ -475,15 +476,17 @@ table.data td.price, table.data td.chg, table.data td.cap { font-family: var(--m
 .preset { font-size: 12px; font-family: var(--mono); color: var(--muted); cursor: pointer; border: 1px dashed var(--line-strong); padding: 5px 11px; border-radius: 999px; background: transparent; transition: all 0.15s ease; }
 .preset:hover { color: var(--ink); border-color: var(--ink); border-style: solid; }
 .compare-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 20px; }
-.compare-card { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 16px; }
+/* ink set explicitly: inside the dark hero the cards would otherwise inherit its light text color */
+.compare-card { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 16px; color: var(--ink); }
 .compare-card .top { display: flex; align-items: center; gap: 10px; }
 .compare-card .sym { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .compare-card .price { font-family: var(--serif); font-size: 24px; margin-top: 10px; font-variant-numeric: tabular-nums; }
 .compare-card .perf { font-family: var(--mono); font-size: 13px; margin-top: 4px; }
 
 /* ---------- skeleton / empty / error ---------- */
+/* a shade darker than the paper background so placeholders are visible on it */
 .skeleton {
-  background: linear-gradient(90deg, var(--sheet-2) 25%, #efeadd 37%, var(--sheet-2) 63%);
+  background: linear-gradient(90deg, #ebe5d7 25%, #e3dccb 37%, #ebe5d7 63%);
   background-size: 400% 100%; animation: shimmer 1.4s ease infinite; border-radius: 8px;
 }
 @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
@@ -514,8 +517,16 @@ table.data td.price, table.data td.chg, table.data td.cap { font-family: var(--m
 .divider { height: 1px; background: var(--line); border: 0; margin: 28px 0; }
 .hide-mobile { }
 @media (max-width: 760px) { .hide-mobile { display: none; } }
+.show-mobile { display: none; }
+@media (max-width: 760px) { .show-mobile { display: block; } }
 .table-scroll { overflow-x: auto; }
 table.data { min-width: 720px; }
+/* phones: the extra columns are hidden (.hide-mobile), so the table fits the screen */
+@media (max-width: 760px) {
+  table.data { min-width: 0; }
+  table.data th, table.data td { padding-left: 12px; padding-right: 12px; }
+  table.data .asset-cell { min-width: 0; }
+}
 
 /* ---------- page-level helpers ---------- */
 .container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
