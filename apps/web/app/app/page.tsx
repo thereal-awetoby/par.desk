@@ -30,7 +30,7 @@ export default async function AppPage() {
             <div className="hero-copy">
               <p className="eyebrow hero-eyebrow">Solana · tokenized real-world assets · vs crypto</p>
               <h1 className="hero-title">
-                Stocks, gold and bitcoin —<br />on <span className="accent-word">one chart</span>.
+                Stocks, gold and bitcoin<br />on <span className="accent-word">one chart</span>.
               </h1>
               <p className="hero-sub">
                 Par tracks tokenized stocks, ETFs and commodities on Solana alongside crypto, so you can see how the two worlds actually move — same data, same clock, one honest view.

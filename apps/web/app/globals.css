@@ -346,6 +346,7 @@ table.data th {
   text-transform: uppercase; color: var(--muted); font-weight: 500;
   padding: 14px 16px; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
+table.data th button { text-transform: inherit; letter-spacing: inherit; }
 table.data th.num, table.data td.num { text-align: right; }
 table.data td {
   padding: 13px 16px; border-bottom: 1px solid var(--line); vertical-align: middle;
@@ -377,7 +378,7 @@ table.data td.price, table.data td.chg, table.data td.cap { font-family: var(--m
 .badge.ink { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
 .badge.muted { opacity: 0.8; }
 
-.spark { width: 96px; height: 30px; }
+.spark { flex-shrink: 0; }
 .spark.up { color: var(--up); }
 .spark.down { color: var(--down); }
 
