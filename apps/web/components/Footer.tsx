@@ -9,9 +9,7 @@ export default function Footer() {
           <div className="footer-brand" style={{ maxWidth: 320 }}>
             <div className="logo" style={{ color: "#f5f0e2" }}>
               <LogoMark />
-              <span className="logo-word">
-                stock<span>chain</span>
-              </span>
+              <span className="logo-word">par</span>
             </div>
             <p className="footer-tag">
               Real-world assets on Solana — tokenized stocks, ETFs and commodities — set against the crypto market. One chart, both worlds.
@@ -25,15 +23,15 @@ export default function Footer() {
             <Link href="/compare">Compare</Link>
             <Link href="/watchlist">Watchlist</Link>
             <Link href="/research">Research</Link>
-            <a href="/markets?kind=stock">Tokenized stocks</a>
-            <a href="/markets?kind=etf">Tokenized ETFs</a>
-            <a href="/markets?kind=commodity">Commodities</a>
+            <Link href="/markets?kind=stock">Tokenized stocks</Link>
+            <Link href="/markets?kind=etf">Tokenized ETFs</Link>
+            <Link href="/markets?kind=commodity">Commodities</Link>
           </div>
 
           <div className="footer-col">
             <h5>Data</h5>
             <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a>
-            <a href="https://www.coingecko.com/en/categories/tokenized-stocks" target="_blank" rel="noreferrer">Tokenized stocks</a>
+            <a href="https://www.coingecko.com/en/categories/tokenized-stock" target="_blank" rel="noreferrer">Tokenized stocks</a>
             <a href="https://solana.com" target="_blank" rel="noreferrer">Solana</a>
           </div>
 
@@ -46,7 +44,7 @@ export default function Footer() {
         </div>
 
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} StockChain. Data from CoinGecko.</span>
+          <span>© {new Date().getFullYear()} Par. Data from CoinGecko.</span>
           <span>For information only — not financial advice. Tokenized assets carry risk.</span>
         </div>
       </div>

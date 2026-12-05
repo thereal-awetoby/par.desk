@@ -1,5 +1,5 @@
 /* ============================================================
-   StockChain — design system
+   Par — design system
    Warm paper canvas, ink type, one lime accent, editorial serif.
    ============================================================ */
 
@@ -124,24 +124,39 @@ p { margin: 0; }
   border-bottom: 1px solid var(--line);
 }
 .header-inner {
-  display: flex; align-items: center; gap: 28px;
-  height: 64px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px;
+  height: 76px;
 }
-.logo { display: flex; align-items: center; gap: 10px; }
+.logo { justify-self: start; display: flex; align-items: center; gap: 10px; }
 .logo-mark { width: 30px; height: 30px; flex: none; }
 .logo-word {
   font-family: var(--serif); font-size: 21px; font-weight: 600;
   letter-spacing: -0.01em; color: var(--ink);
 }
-.logo-word span { color: var(--accent-deep); }
-.nav { display: flex; align-items: center; gap: 4px; margin-left: 8px; }
-.nav a {
-  padding: 8px 13px; border-radius: 8px; font-size: 14px; font-weight: 500;
-  color: var(--muted); transition: color 0.15s ease, background 0.15s ease;
+
+/* search pill: opens the markets list with its search box focused */
+.search-pill {
+  justify-self: center; display: flex; align-items: center; gap: 14px;
+  width: clamp(300px, 27vw, 360px); height: 46px; padding: 0 6px 0 20px;
+  border-radius: 999px; background: var(--ink);
+  color: color-mix(in srgb, var(--paper) 62%, var(--ink)); font-size: 14px;
 }
-.nav a:hover { color: var(--ink); background: rgba(23,20,15,0.04); }
-.nav a.on { color: var(--ink); background: rgba(23,20,15,0.05); }
-.header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.search-pill-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-pill-go {
+  margin-left: auto; flex: none; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; color: var(--ink);
+  transition: background 0.15s ease;
+}
+.search-pill-go svg { width: 15px; height: 15px; }
+.search-pill:hover .search-pill-go { background: var(--accent); }
+
+.nav { justify-self: end; display: flex; align-items: center; gap: 26px; }
+.nav a {
+  padding: 6px 0; font-size: 14px; font-weight: 500;
+  color: var(--muted); transition: color 0.15s ease;
+}
+.nav a:hover, .nav a.on { color: var(--ink); }
+.header-right { display: none; align-items: center; gap: 10px; margin-left: auto; }
 
 .icon-btn {
   width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line-strong);
@@ -150,12 +165,13 @@ p { margin: 0; }
 }
 .icon-btn:hover { background: var(--sheet-2); border-color: var(--ink); }
 .icon-btn svg { width: 17px; height: 17px; }
+.header .icon-btn { width: 44px; height: 44px; border-radius: 50%; }
 
-/* mobile nav: the five links need about 880px, so the menu button takes over at 900px and below */
-.nav-toggle { display: none; }
-@media (max-width: 900px) {
-  .nav { display: none; }
-  .nav-toggle { display: grid; }
+/* logo, pill and the five links need about 1000px; at 1040px and below the search and menu buttons take over */
+@media (max-width: 1040px) {
+  .header-inner { display: flex; height: 64px; }
+  .search-pill, .nav { display: none; }
+  .header-right { display: flex; }
 }
 
 /* ---------- hero ---------- */
@@ -419,7 +435,7 @@ table.data td.price, table.data td.chg, table.data td.cap { font-family: var(--m
     linear-gradient(180deg, rgba(16,13,8,0.58), rgba(16,13,8,0.74)),
     url("/bg-band.jpg") 50% 62% / cover no-repeat,
     var(--dark);
-  color: #efe9db; position: relative; overflow: hidden;
+  color: #efe9db; position: relative; overflow: hidden; padding: 72px 0;
 }
 .band-dark::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -746,11 +762,9 @@ table.data { min-width: 720px; }
 .crumb .on { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crumb .sep { color: var(--faint); }
 
-/* ---------- header CTA + mobile menu ---------- */
+/* ---------- small buttons + mobile menu ---------- */
 .btn-sm { padding: 8px 15px; font-size: 13px; }
 .btn-sm svg { width: 13px; height: 13px; }
-.header-cta { flex: none; }
-@media (max-width: 640px) { .header-cta { display: none; } }
 .mobile-menu {
   display: flex; flex-direction: column; gap: 2px;
   background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius);
@@ -865,6 +879,12 @@ table.data { min-width: 720px; }
 .guide-card li strong { color: var(--ink); font-weight: 600; }
 .guide-source { display: inline-block; margin-top: 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line-strong); }
 .guide-source:hover { color: var(--ink); border-color: var(--ink); }
+/* an odd last card spans the row, so the grid doesn't end on an empty cell */
+.guide-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 761px) {
+  .guide-card:last-child:nth-child(odd) ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 40px; }
+  .guide-card:last-child:nth-child(odd) li + li { margin-top: 0; }
+}
 .glossary { margin: 0; }
 .glossary-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; padding: 16px 0; border-top: 1px solid var(--line); }
 .glossary-row:first-child { border-top: 0; padding-top: 0; }

@@ -12,7 +12,7 @@ import AssetAvatar from "@/components/AssetAvatar";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "StockChain — Tokenized stocks, ETFs & commodities on Solana, vs crypto",
+  title: "Par — Tokenized stocks, ETFs & commodities on Solana, vs crypto",
   description:
     "A live dashboard comparing Solana tokenized stocks, ETFs and commodities with crypto. One live chart across both worlds — same data, same clock.",
 };
@@ -45,7 +45,7 @@ function LiveChip({ asset, className, delay }: { asset: Asset; className: string
 }
 
 export default async function LandingPage() {
-  const { byKind, ticker, totalMcap, totalVolume, rwaCount, cryptoCount } = await getHomeData();
+  const { byKind, ticker, rwaMcap, rwaVolume, rwaCount, cryptoCount } = await getHomeData();
 
   // floating hero chips: one from each world, preferring well-known ids
   const btc = byKind.crypto.find((a) => a.id === "bitcoin") ?? byKind.crypto[0];
@@ -69,7 +69,7 @@ export default async function LandingPage() {
                 Stocks, gold and bitcoin —<br />on <span className="accent-word">one chain<svg className="uw" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 C 28 3, 58 12, 88 6 S 114 9, 117 5" pathLength={100} /></svg></span>.
               </h1>
               <p className="hero-sub">
-                StockChain tracks tokenized stocks, ETFs and commodities minted on Solana alongside the crypto market — same data, same clock, one honest view of both worlds.
+                Par tracks tokenized stocks, ETFs and commodities minted on Solana alongside the crypto market — same data, same clock, one honest view of both worlds.
               </p>
               <div className="hero-ctas">
                 <Link href="/app" className="btn btn-lime">Open the app<ArrowIcon /></Link>
@@ -90,8 +90,8 @@ export default async function LandingPage() {
           <div className="hero-stats">
             <div className="hero-stat"><div className="k">Tokenized RWAs</div><div className="v"><CountUp value={rwaCount} format="int" /></div><div className="d">Stocks · ETFs · Commodities on Solana</div></div>
             <div className="hero-stat"><div className="k">Crypto assets</div><div className="v"><CountUp value={cryptoCount} format="int" /></div><div className="d">Top by market cap</div></div>
-            <div className="hero-stat"><div className="k">Combined mcap</div><div className="v"><CountUp value={totalMcap} /></div><div className="d">Across both worlds</div></div>
-            <div className="hero-stat"><div className="k">24h volume</div><div className="v"><CountUp value={totalVolume} /></div><div className="d">Tracked right now</div></div>
+            <div className="hero-stat"><div className="k">RWA market cap</div><div className="v"><CountUp value={rwaMcap} /></div><div className="d">All chains, not only Solana</div></div>
+            <div className="hero-stat"><div className="k">RWA 24h volume</div><div className="v"><CountUp value={rwaVolume} /></div><div className="d">All venues CoinGecko tracks</div></div>
           </div>
         </div>
       </section>
@@ -138,7 +138,7 @@ export default async function LandingPage() {
               const list = [...byKind[k]].sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0)).slice(0, 3);
               return (
                 <Reveal key={k} delay={i * 70}>
-                  <Link href="/markets" className="world-card">
+                  <Link href={`/markets?kind=${k}`} className="world-card">
                     <div className="world-top">
                       <span className="world-kicker">{KIND_LABEL[k]}</span>
                       <span className="world-count">{byKind[k].length}</span>
@@ -171,7 +171,7 @@ export default async function LandingPage() {
               const mcap = list.reduce((s, a) => s + (a.marketCap ?? 0), 0);
               return (
                 <Reveal key={k} delay={i * 60}>
-                  <Link href="/markets" className="card stat-card">
+                  <Link href={`/markets?kind=${k}`} className="card stat-card">
                     <div className="eyebrow">{KIND_LABEL[k]}</div>
                     <div className="stat-num">{list.length}</div>
                     <div className="stat-sub">assets · {compact(mcap)} mcap</div>
@@ -196,7 +196,7 @@ export default async function LandingPage() {
             {[
               { n: "01", t: "An issuer wraps the asset", d: "A stock, ETF or commodity is tokenized — each token backed 1:1 by the real thing, held in custody." },
               { n: "02", t: "It settles on Solana", d: "Transfers clear in under a second for fractions of a cent, and the tokens trade around the clock." },
-              { n: "03", t: "You watch both worlds", d: "StockChain lines tokenized RWAs up against crypto on the same chart, so relative moves are impossible to miss." },
+              { n: "03", t: "You watch both worlds", d: "Par lines tokenized RWAs up against crypto on the same chart, so relative moves are impossible to miss." },
             ].map((s, i) => (
               <Reveal key={s.n} delay={i * 90}>
                 <div className="step">

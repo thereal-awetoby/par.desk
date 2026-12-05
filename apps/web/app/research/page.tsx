@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
 
-export const metadata: Metadata = { title: "Research — StockChain" };
+export const metadata: Metadata = { title: "Research — Par" };
 
 type Guide = {
   title: string;
@@ -16,22 +16,27 @@ const GUIDES: Guide[] = [
     source: { label: "Solana Foundation", href: "https://solana.com/en/news/case-study-xstocks" },
   },
   {
+    title: "Ondo tokenized stocks",
+    body: "Ondo Global Markets brought more than 200 tokenized US stocks and ETFs to Solana in January 2026. Like xStocks, they track the share price, and dividends are reinvested as a larger token balance. Tickers end in on, as in NVDAon for NVIDIA. They are offered outside the United States.",
+    source: { label: "Solana Foundation", href: "https://solana.com/en/news/ondo-global-markets-tokenized-stocks-etfs-solana" },
+  },
+  {
     title: "The token is not the share",
     body: "An xStock gives you the share's price, not the share itself. Dividends are reinvested rather than paid out in cash, and shareholder rights such as voting depend on the issuer's terms.",
     source: { label: "Kraken support", href: "https://support.kraken.com/articles/corporate-actions-xstocks-kraken-app" },
   },
   {
     title: "Premium and discount",
-    body: "A token can trade above or below the asset it tracks. StockChain shows the gap as (token price − underlying price) ÷ underlying price. A positive number is a premium and a negative one is a discount. Gaps tend to be small while the stock market is open, and wider when it is closed or when on-chain liquidity is thin.",
+    body: "A token can trade above or below the asset it tracks. Par shows the gap as (token price − underlying price) ÷ underlying price. A positive number is a premium and a negative one is a discount. Gaps tend to be small while the stock market is open, and wider when it is closed or when on-chain liquidity is thin.",
   },
   {
     title: "Nights and weekends",
     body: "Regular trading on US stock exchanges runs from 9:30 a.m. to 4:00 p.m. Eastern Time on weekdays. The tokens keep trading on-chain outside those hours, so their price moves on what traders expect at the next open.",
   },
   {
-    title: "Tokenized gold",
-    body: "PAX Gold (PAXG) and Tether Gold (XAUt) each represent one fine troy ounce of London Good Delivery gold held in vaults for token holders, so their price follows spot gold per ounce. Taking delivery of the metal requires enough tokens for a full bar, which weighs about 400 ounces.",
-    source: { label: "Paxos", href: "https://docs.paxos.com/guides/stablecoin/paxg" },
+    title: "Gold on Solana",
+    body: "Gold xStock (GLDx) tracks SPDR Gold Shares (GLD), a US-listed fund that holds gold bullion, and each token is backed 1:1 by a GLD share held by a custodian. Its price follows one GLD share, not one ounce of gold. Tokens such as PAX Gold and Tether Gold work differently: each one represents a troy ounce of gold, so they follow the spot price per ounce.",
+    source: { label: "Kraken", href: "https://www.kraken.com/xstocks/gldx" },
   },
   {
     title: "Risks to weigh",
@@ -62,7 +67,7 @@ export default function ResearchPage() {
         <p className="eyebrow">Research</p>
         <h1 className="page-title">How tokenized assets work</h1>
         <p className="page-sub">
-          Short guides to the tokenized stocks, ETFs and gold on StockChain, and to the numbers shown for them.
+          Short guides to the tokenized stocks, ETFs and gold on Par, and to the numbers shown for them.
         </p>
       </Reveal>
 
@@ -94,7 +99,7 @@ export default function ResearchPage() {
       </section>
 
       <section aria-labelledby="terms-title" style={{ marginTop: 56 }}>
-        <h2 id="terms-title" className="research-h2">How StockChain measures it</h2>
+        <h2 id="terms-title" className="research-h2">How Par measures it</h2>
         <div className="card">
           <dl className="glossary">
             {TERMS.map((t) => (

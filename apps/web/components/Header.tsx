@@ -6,7 +6,7 @@ import LogoMark from "./LogoMark";
 
 const LINKS = [
   { href: "/app", label: "Dashboard" },
-  { href: "/markets", label: "Explore" },
+  { href: "/markets", label: "Markets" },
   { href: "/compare", label: "Compare" },
   { href: "/watchlist", label: "Watchlist" },
   { href: "/research", label: "Research" },
@@ -45,7 +45,6 @@ function ArrowIcon() {
 export default function Header() {
   const path = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
-  const isLanding = path === "/";
 
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
@@ -58,31 +57,32 @@ export default function Header() {
   return (
     <header className="header">
       <div className="wrap header-inner">
-        <Link href="/" className="logo" aria-label="StockChain home">
+        <Link href="/" className="logo" aria-label="Par home">
           <LogoMark />
-          <span className="logo-word">
-            stock<span>chain</span>
-          </span>
+          <span className="logo-word">par</span>
         </Link>
 
-        <nav className="nav">
-          {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={path.startsWith(l.href) ? "on" : ""}>
-              {l.label}
-            </Link>
-          ))}
+        <Link href="/markets?focus=search" className="search-pill" aria-label="Search assets">
+          <span className="search-pill-text">Search stocks, ETFs, gold, crypto</span>
+          <span className="search-pill-go" aria-hidden="true"><ArrowIcon /></span>
+        </Link>
+
+        <nav className="nav" aria-label="Main">
+          {LINKS.map((l) => {
+            const on = path.startsWith(l.href);
+            return (
+              <Link key={l.href} href={l.href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}>
+                {l.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="header-right">
-          {isLanding && (
-            <Link href="/app" className="btn btn-lime btn-sm header-cta">
-              Open app<ArrowIcon />
-            </Link>
-          )}
           <Link href="/markets?focus=search" className="icon-btn" aria-label="Search assets">
             <SearchIcon />
           </Link>
-          <button type="button" className="icon-btn nav-toggle" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
+          <button type="button" className="icon-btn nav-toggle" aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
             {open ? <CloseIcon /> : <MenuIcon />}
           </button>
         </div>
