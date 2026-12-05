@@ -6,6 +6,8 @@ import DetailChart from "@/components/DetailChart";
 import AssetAvatar from "@/components/AssetAvatar";
 import Sparkline from "@/components/Sparkline";
 import BackNav from "@/components/BackNav";
+import WatchButton from "@/components/WatchButton";
+import UnderlyingPanel from "@/components/UnderlyingPanel";
 import { usd, compact, pct, num } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -78,11 +80,25 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             {d.marketCapRank != null && <span className="badge lime">Rank #{d.marketCapRank}</span>}
           </div>
         </div>
-        <div className="detail-price">
-          <span className="big">{usd(d.price)}</span>
-          <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
+        <div className="detail-side">
+          <div className="detail-price">
+            <span className="big">{usd(d.price)}</span>
+            <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
+          </div>
+          <WatchButton id={d.id} />
         </div>
       </div>
+
+      {/* Token vs underlying, for tokenized assets */}
+      {d.world === "rwa" && (
+        <UnderlyingPanel
+          kind={d.kind}
+          symbol={d.symbol}
+          tokenPrice={d.price}
+          underlying={d.underlying ?? null}
+          premiumPct={d.premiumPct ?? null}
+        />
+      )}
 
       {/* Chart + stats */}
       <div className="detail-grid">
@@ -94,6 +110,8 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
           <div className="stat-grid">
             <Stat label="Market cap" value={compact(d.marketCap)} />
             <Stat label="24h volume" value={compact(d.volume)} />
+            <Stat label="Liquidity" value={compact(d.liquidityUsd)} />
+            <Stat label="Holders" value={num(d.holders)} />
             <Stat label="FDV" value={d.fdv ? compact(d.fdv) : "—"} />
             <Stat label="Circulating supply" value={d.supply ? num(d.supply) : "—"} />
             <Stat label="24h high" value={usd(d.high24h)} />

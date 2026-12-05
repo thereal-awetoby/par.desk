@@ -23,6 +23,8 @@ export default function Footer() {
             <Link href="/app">Dashboard</Link>
             <Link href="/markets">All assets</Link>
             <Link href="/compare">Compare</Link>
+            <Link href="/watchlist">Watchlist</Link>
+            <Link href="/research">Research</Link>
             <a href="/markets?kind=stock">Tokenized stocks</a>
             <a href="/markets?kind=etf">Tokenized ETFs</a>
             <a href="/markets?kind=commodity">Commodities</a>

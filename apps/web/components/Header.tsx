@@ -8,6 +8,8 @@ const LINKS = [
   { href: "/app", label: "Dashboard" },
   { href: "/markets", label: "Explore" },
   { href: "/compare", label: "Compare" },
+  { href: "/watchlist", label: "Watchlist" },
+  { href: "/research", label: "Research" },
 ];
 
 function SearchIcon() {

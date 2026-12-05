@@ -26,6 +26,18 @@ export interface Asset {
   lastUpdated: string | null;
 }
 
+/** Price of the real-world asset a token tracks: a share, an ETF unit or a commodity. */
+export interface UnderlyingQuote {
+  /** Ticker or code of the underlying, e.g. "NVDA", "SPY", "XAU". */
+  symbol: string;
+  /** What the price refers to, shown under the value, e.g. "NVIDIA on Nasdaq" or "Gold, per troy ounce". */
+  label: string;
+  /** USD price for the amount one token represents (apply any token multiplier first). */
+  price: number;
+  /** ISO time of the quote, if known. */
+  asOf?: string | null;
+}
+
 export interface AssetDetail extends Asset {
   description: string | null;
   website: string | null;
@@ -34,6 +46,14 @@ export interface AssetDetail extends Asset {
   athDate: string | null;
   atlDate: string | null;
   fdv: number | null;
+  /** Underlying real-world price, for tokenized assets. The asset page shows "—" until this is set. */
+  underlying?: UnderlyingQuote | null;
+  /** ((token price − underlying price) ÷ underlying price) × 100. */
+  premiumPct?: number | null;
+  /** USD liquidity across the token's on-chain pools. */
+  liquidityUsd?: number | null;
+  /** Number of wallets holding the token. */
+  holders?: number | null;
 }
 
 export interface ChartPoint {
