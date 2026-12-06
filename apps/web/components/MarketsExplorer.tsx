@@ -2,14 +2,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Asset, AssetKind } from "@/lib/types";
-import { usd, pct, compact, num } from "@/lib/format";
+import { usd, compact } from "@/lib/format";
+import { toggleWatch, useWatchlist } from "@/lib/watchlist";
 import Sparkline from "./Sparkline";
 import AssetAvatar from "./AssetAvatar";
 
 type SortKey = "name" | "price" | "change24h" | "change7d" | "change30d" | "marketCap" | "volume";
 
+const PAGE_SIZE = 50;
+
 const KINDS: { key: AssetKind | "all"; label: string }[] = [
-  { key: "all", label: "Everything" },
+  { key: "all", label: "All" },
   { key: "stock", label: "Stocks" },
   { key: "etf", label: "ETFs" },
   { key: "commodity", label: "Commodities" },
@@ -21,7 +24,15 @@ const KIND_BADGE: Record<AssetKind, string> = { stock: "Stock", etf: "ETF", comm
 function Delta({ v, suffix = "" }: { v: number | null | undefined; suffix?: string }) {
   if (v == null) return <span className="delta flat">—</span>;
   const up = v >= 0;
-  return <span className={`delta ${up ? "up" : "down"}`} style={up ? { color: "#1e7a46" } : { color: "#b3402e" }}>{up ? "▲" : "▼"} {pct(v)}{suffix}</span>;
+  return <span className={`delta ${up ? "up" : "down"}`} style={up ? { color: "#1e7a46" } : { color: "#b3402e" }}>{up ? "▲" : "▼"} {Math.abs(v).toFixed(2)}%{suffix}</span>;
+}
+
+function StarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" />
+    </svg>
+  );
 }
 
 function sortVal(a: Asset, k: SortKey): number | string {
@@ -36,6 +47,17 @@ function sortVal(a: Asset, k: SortKey): number | string {
   }
 }
 
+/** Page numbers to show: the first, the last, and the pages around the current one, with gaps as null. */
+function pageList(current: number, pages: number): (number | null)[] {
+  const keep = new Set([1, pages, current - 1, current, current + 1]);
+  const out: (number | null)[] = [];
+  for (let p = 1; p <= pages; p++) {
+    if (keep.has(p)) out.push(p);
+    else if (out[out.length - 1] !== null) out.push(null);
+  }
+  return out;
+}
+
 export default function MarketsExplorer({
   assets,
   initialKind = "all",
@@ -43,17 +65,21 @@ export default function MarketsExplorer({
   focusSearch = false,
 }: {
   assets: Asset[];
-  /** Tab to open on, from /markets?kind=… */
+  /** Tab to open on, from /app?kind=… */
   initialKind?: AssetKind | "all";
-  /** Search text to start with, from the header search bar (/markets?q=…). */
+  /** Search text to start with, from the header search bar (/app?q=…). */
   initialQuery?: string;
-  /** Focus the search box, from the header search bar with nothing typed (/markets?focus=search). */
+  /** Focus the search box, from the header search bar with nothing typed (/app?focus=search). */
   focusSearch?: boolean;
 }) {
   const [kind, setKind] = useState<AssetKind | "all">(initialKind);
   const [q, setQ] = useState(initialQuery);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "marketCap", dir: -1 });
+  const [page, setPage] = useState(1);
   const searchRef = useRef<HTMLInputElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const watched = useWatchlist();
+  const watchedSet = useMemo(() => new Set(watched ?? []), [watched]);
 
   useEffect(() => {
     if (focusSearch) searchRef.current?.focus();
@@ -64,17 +90,21 @@ export default function MarketsExplorer({
     setQ(initialQuery);
   }, [initialQuery]);
 
+  // A new filter or sort starts again from the first page.
+  useEffect(() => {
+    setPage(1);
+  }, [kind, q, sort]);
+
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
     let list = assets;
     if (kind !== "all") list = list.filter((a) => a.kind === kind);
     if (query) list = list.filter((a) => a.name.toLowerCase().includes(query) || a.symbol.toLowerCase().includes(query) || a.id.includes(query));
-    const sorted = [...list].sort((a, b) => {
+    return [...list].sort((a, b) => {
       const va = sortVal(a, sort.key), vb = sortVal(b, sort.key);
       if (typeof va === "string" && typeof vb === "string") return va.localeCompare(vb) * sort.dir;
       return ((va as number) - (vb as number)) * sort.dir;
     });
-    return sorted.slice(0, 200);
   }, [assets, kind, q, sort]);
 
   const counts = useMemo(() => {
@@ -83,13 +113,24 @@ export default function MarketsExplorer({
     return c;
   }, [assets]);
 
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const from = (current - 1) * PAGE_SIZE;
+  const rows = filtered.slice(from, from + PAGE_SIZE);
+
+  function goTo(p: number) {
+    setPage(p);
+    const el = topRef.current;
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 96, behavior: "smooth" });
+  }
+
   function toggleSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "name" ? 1 : -1 }));
   }
   const arrow = (key: SortKey) => (sort.key === key ? (sort.dir === 1 ? " ↑" : " ↓") : "");
 
   const th = (key: SortKey | null, label: string, cls = "") => (
-    <th className={cls}>
+    <th className={cls} aria-sort={key && sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
       {key ? (
         <button type="button" onClick={() => toggleSort(key)} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", cursor: "pointer" }}>
           {label}{arrow(key)}
@@ -99,7 +140,7 @@ export default function MarketsExplorer({
   );
 
   return (
-    <div>
+    <div ref={topRef}>
       <div className="toolbar">
         <div className="seg" role="tablist" aria-label="Asset type">
           {KINDS.map((k) => (
@@ -108,7 +149,7 @@ export default function MarketsExplorer({
             </button>
           ))}
         </div>
-        <div style={{ marginLeft: "auto" }}>
+        <div className="toolbar-search">
           <div className="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
             <input ref={searchRef} placeholder="Search assets…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search assets" />
@@ -127,6 +168,7 @@ export default function MarketsExplorer({
             <table className="data">
               <thead>
                 <tr>
+                  <th className="star-col"><span className="sr-only">Watchlist</span></th>
                   {th("name", "Asset")}
                   <th className="hide-mobile">Type</th>
                   {th("price", "Price", "num")}
@@ -134,44 +176,79 @@ export default function MarketsExplorer({
                   {th("change7d", "7d", "num hide-mobile")}
                   {th("change30d", "30d", "num hide-mobile")}
                   {th("marketCap", "Market cap", "num hide-mobile")}
+                  {th("volume", "24h volume", "num hide-mobile")}
                   <th className="num hide-mobile">Last 7d</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((a) => (
-                  <tr key={`${a.kind}-${a.id}`}>
-                    <td>
-                      <div className="asset-cell">
-                        <Link href={`/asset/${encodeURIComponent(a.id)}`} style={{ display: "flex", alignItems: "center", gap: 12, color: "inherit", textDecoration: "none" }}>
-                          <AssetAvatar src={a.image} name={a.name} symbol={a.symbol} />
-                          <div>
-                            <div className="name">{a.name}</div>
-                            <div className="asset-tick">{a.symbol.toUpperCase()} · {a.world === "rwa" ? "Solana" : (a.platforms[0] ?? "Crypto")}</div>
-                          </div>
-                        </Link>
-                      </div>
-                    </td>
-                    <td className="hide-mobile"><span className={`badge ${a.world === "rwa" ? "ink" : "lime"}`}>{KIND_BADGE[a.kind]}</span></td>
-                    <td className="num">
-                      {usd(a.price)}
-                      {/* on phones the 24h column is hidden and the change sits under the price */}
-                      <div className="show-mobile" style={{ marginTop: 2 }}><Delta v={a.change24h} /></div>
-                    </td>
-                    <td className="num hide-mobile"><Delta v={a.change24h} /></td>
-                    <td className="num hide-mobile"><Delta v={a.change7d} /></td>
-                    <td className="num hide-mobile"><Delta v={a.change30d} /></td>
-                    <td className="num hide-mobile">{compact(a.marketCap)}</td>
-                    <td className="num hide-mobile">
-                      <Sparkline values={a.spark} width={110} height={30} up={(a.change7d ?? 0) >= 0} />
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((a) => {
+                  const on = watchedSet.has(a.id);
+                  return (
+                    <tr key={`${a.kind}-${a.id}`}>
+                      <td className="star-col">
+                        <button
+                          type="button"
+                          className={on ? "star-btn on" : "star-btn"}
+                          aria-pressed={on}
+                          aria-label={on ? `Remove ${a.name} from watchlist` : `Add ${a.name} to watchlist`}
+                          onClick={() => toggleWatch(a.id)}
+                        >
+                          <StarIcon />
+                        </button>
+                      </td>
+                      <td>
+                        <div className="asset-cell">
+                          <Link href={`/asset/${encodeURIComponent(a.id)}`} style={{ display: "flex", alignItems: "center", gap: 12, color: "inherit", textDecoration: "none" }}>
+                            <AssetAvatar src={a.image} name={a.name} symbol={a.symbol} />
+                            <div>
+                              <div className="name">{a.name}</div>
+                              <div className="asset-tick">{a.symbol.toUpperCase()} · {a.world === "rwa" ? "Solana" : (a.platforms[0] ?? "Crypto")}</div>
+                            </div>
+                          </Link>
+                        </div>
+                      </td>
+                      <td className="hide-mobile"><span className={`badge${a.world === "rwa" ? " ink" : ""}`}>{KIND_BADGE[a.kind]}</span></td>
+                      <td className="num">
+                        {usd(a.price)}
+                        {/* on phones the 24h column is hidden and the change sits under the price */}
+                        <div className="show-mobile" style={{ marginTop: 2 }}><Delta v={a.change24h} /></div>
+                      </td>
+                      <td className="num hide-mobile"><Delta v={a.change24h} /></td>
+                      <td className="num hide-mobile"><Delta v={a.change7d} /></td>
+                      <td className="num hide-mobile"><Delta v={a.change30d} /></td>
+                      <td className="num hide-mobile">{compact(a.marketCap)}</td>
+                      <td className="num hide-mobile">{compact(a.volume)}</td>
+                      <td className="num hide-mobile">
+                        <Sparkline values={a.spark} width={110} height={30} up={(a.change7d ?? 0) >= 0} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-          <div style={{ padding: "10px 18px", borderTop: "1px solid var(--line)", fontSize: 12, color: "var(--muted)", display: "flex", justifyContent: "space-between" }}>
-            <span>{filtered.length} assets shown</span>
-            <span>Prices in USD · sparklines: 7-day trend · {num(filtered.length)} rows</span>
+          <div className="table-foot">
+            <span>Showing {from + 1}–{from + rows.length} of {filtered.length}</span>
+            {pages > 1 && (
+              <nav className="pager" aria-label="Pages">
+                <button type="button" className="pager-step" onClick={() => goTo(current - 1)} disabled={current === 1} aria-label="Previous page">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+                </button>
+                {pageList(current, pages).map((p, i) =>
+                  p === null ? (
+                    <span key={`gap-${i}`} className="pager-gap">…</span>
+                  ) : (
+                    <button key={p} type="button" className={p === current ? "on" : ""} aria-current={p === current ? "page" : undefined} onClick={() => goTo(p)}>
+                      {p}
+                    </button>
+                  ),
+                )}
+                <button type="button" className="pager-step" onClick={() => goTo(current + 1)} disabled={current === pages} aria-label="Next page">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+              </nav>
+            )}
+            <span className="table-note">Prices in USD</span>
           </div>
         </div>
       )}
