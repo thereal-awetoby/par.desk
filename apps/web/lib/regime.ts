@@ -31,8 +31,10 @@ export interface GapLabel {
 export function gapLabel(pct: number, { marketOpen, volume24h }: { marketOpen: boolean; volume24h: number | null }): GapLabel {
   const size = Math.abs(pct);
   if (size < TIGHT_PCT) return { regime: "tight", because: null };
-  if (!marketOpen) return { regime: "dislocated", because: "closed" };
+  // A token that barely trades has an unreliable price whether the market is open or not, so that
+  // reason comes first.
   if (volume24h != null && volume24h < THIN_VOLUME_USD) return { regime: "dislocated", because: "thin" };
+  if (!marketOpen) return { regime: "dislocated", because: "closed" };
   const side = pct > 0 ? "premium" : "discount";
   return { regime: size < WIDE_PCT ? `mild-${side}` : `wide-${side}`, because: null };
 }
