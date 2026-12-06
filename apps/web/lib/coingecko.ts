@@ -1,28 +1,53 @@
 import { cached } from "./cache";
 import type { Asset, AssetDetail, AssetKind, ChartPoint, PriceSeries } from "./types";
 
-const BASE = "https://api.coingecko.com/api/v3";
-const KEY = process.env.COINGECKO_API_KEY;
+// COINGECKO_API_KEY is optional: without it the keyless public API is used, with lower limits.
+// Demo and paid keys look alike but use different hosts and headers. Requests start on the Demo
+// host and switch once, for the life of the server, if CoinGecko answers that the key is a paid one.
+const KEY = process.env.COINGECKO_API_KEY?.trim() || undefined;
+type Plan = "demo" | "pro";
+const state = globalThis as unknown as { __coingeckoPlan?: Plan };
 
-function authHeaders(): Record<string, string> {
-  // Demo keys go in x-cg-demo-api-key; pro keys would use x-cg-pro-api-key. We accept either.
-  const headers: Record<string, string> = {};
-  if (KEY) {
-    if (KEY.startsWith("CG-")) headers["x-cg-pro-api-key"] = KEY;
-    else headers["x-cg-demo-api-key"] = KEY;
-  }
-  return headers;
+function request(path: string, params: Record<string, string | number>, timeoutMs: number, plan: Plan): Promise<Response> {
+  const pro = !!KEY && plan === "pro";
+  const url = new URL((pro ? "https://pro-api.coingecko.com/api/v3" : "https://api.coingecko.com/api/v3") + path);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+  const headers: Record<string, string> = !KEY ? {} : pro ? { "x-cg-pro-api-key": KEY } : { "x-cg-demo-api-key": KEY };
+  return fetch(url.toString(), { headers, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
 }
 
-async function cgGet<T>(path: string, params: Record<string, string | number>): Promise<T> {
-  const url = new URL(BASE + path);
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
-  let res = await fetch(url.toString(), { headers: authHeaders(), cache: "no-store" });
-  if (res.status === 429) {
-    await new Promise((r) => setTimeout(r, 1800));
-    res = await fetch(url.toString(), { headers: authHeaders(), cache: "no-store" });
+/** A CoinGecko response with an error status. */
+class CoinGeckoError extends Error {
+  readonly status: number;
+  constructor(path: string, status: number) {
+    super(`CoinGecko ${path} → HTTP ${status}`);
+    this.status = status;
   }
-  if (!res.ok) throw new Error(`CoinGecko ${path} → HTTP ${res.status}`);
+}
+
+async function cgGet<T>(
+  path: string,
+  params: Record<string, string | number> = {},
+  { timeoutMs = 12_000, retry = true }: { timeoutMs?: number; retry?: boolean } = {},
+): Promise<T> {
+  let plan: Plan = state.__coingeckoPlan ?? "demo";
+  const get = () => request(path, params, timeoutMs, plan);
+  let res = await get();
+  if (KEY && (res.status === 400 || res.status === 401)) {
+    // Error 10010 means a paid key reached the Demo host, 10011 a Demo key reached the paid host.
+    // Compared with the plan this request used, so requests already in flight also repeat once.
+    const body = await res.text().catch(() => "");
+    const right: Plan | null = /\b10010\b/.test(body) ? "pro" : /\b10011\b/.test(body) ? "demo" : null;
+    if (right && right !== plan) {
+      state.__coingeckoPlan = plan = right;
+      res = await get();
+    }
+  }
+  if (res.status === 429 && retry) {
+    await new Promise((r) => setTimeout(r, 1800));
+    res = await get();
+  }
+  if (!res.ok) throw new CoinGeckoError(path, res.status);
   return (await res.json()) as T;
 }
 
@@ -41,6 +66,11 @@ export const KIND_LABEL: Record<AssetKind, string> = {
   crypto: "Crypto",
 };
 
+/** Tokenized kinds, most specific first. CoinGecko can put one token in several of these
+ *  categories (a gold fund in ETFs and commodities, an index fund in stocks and ETFs);
+ *  it is listed once, under the first kind here. */
+const RWA_KINDS: AssetKind[] = ["commodity", "etf", "stock"];
+
 /** Best-effort primary chain for well-known crypto, so rows can show a badge without extra calls. */
 const KNOWN_CHAINS: Record<string, string> = {
   bitcoin: "Bitcoin",
@@ -50,10 +80,11 @@ const KNOWN_CHAINS: Record<string, string> = {
   "bnb-chain": "BNB Chain",
   ripple: "XRP Ledger",
   cardano: "Cardano",
-  avalanche: "Avalanche",
+  "avalanche-2": "Avalanche",
   chainlink: "Ethereum",
   polkadot: "Polkadot",
   "matic-network": "Polygon",
+  "polygon-ecosystem-token": "Polygon",
   "tron": "Tron",
   dogecoin: "Dogecoin",
   "shiba-inu": "Ethereum",
@@ -70,7 +101,39 @@ const KNOWN_CHAINS: Record<string, string> = {
   optimism: "Optimism",
   "the-open-network": "TON",
   monero: "Monero",
+  "hedera-hashgraph": "Hedera",
+  hyperliquid: "Hyperliquid",
+  "ethereum-classic": "Ethereum Classic",
+  zcash: "Zcash",
+  algorand: "Algorand",
 };
+
+/** Display names for CoinGecko asset platform ids. Others are title-cased from the id. */
+const CHAIN_NAMES: Record<string, string> = {
+  solana: "Solana",
+  ethereum: "Ethereum",
+  "binance-smart-chain": "BNB Chain",
+  "arbitrum-one": "Arbitrum",
+  base: "Base",
+  "polygon-pos": "Polygon",
+  avalanche: "Avalanche",
+  "optimistic-ethereum": "Optimism",
+  tron: "Tron",
+  xdai: "Gnosis",
+  sui: "Sui",
+  "the-open-network": "TON",
+};
+
+function chainName(id: string): string {
+  return CHAIN_NAMES[id] ?? id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+/** Names of the networks a token is issued on, Solana first. */
+function chainNames(platforms: Record<string, string | null> | null | undefined): string[] {
+  const ids = Object.keys(platforms ?? {}).filter(Boolean);
+  ids.sort((a, b) => Number(b === "solana") - Number(a === "solana"));
+  return ids.map(chainName);
+}
 
 interface CgMarket {
   id: string;
@@ -94,13 +157,8 @@ interface CgMarket {
   sparkline_in_7d?: { price: number[] } | null;
 }
 
-function mapMarket(m: CgMarket, kind: AssetKind): Asset {
+function mapMarket(m: CgMarket, kind: AssetKind, platforms: string[]): Asset {
   const isCrypto = kind === "crypto";
-  const platforms = isCrypto
-    ? KNOWN_CHAINS[m.id]
-      ? [KNOWN_CHAINS[m.id]]
-      : []
-    : ["solana"];
   const categories = isCrypto ? ["Crypto"] : [KIND_LABEL[kind]];
   return {
     id: m.id,
@@ -130,31 +188,77 @@ function mapMarket(m: CgMarket, kind: AssetKind): Asset {
 
 const LIST_TTL = 5 * 60 * 1000;
 
-export async function getAssets(kind: AssetKind): Promise<Asset[]> {
-  return cached(`assets:${kind}`, LIST_TTL, async () => {
-    if (kind === "crypto") {
-      const data = await cgGet<CgMarket[]>("/coins/markets", {
-        vs_currency: "usd",
-        order: "market_cap_desc",
-        per_page: 50,
-        sparkline: "true",
-        price_change_percentage: "24h,7d,30d",
-      });
-      return data.filter((m) => m && m.id).map((m) => mapMarket(m, "crypto"));
-    }
+interface CgListCoin {
+  id: string;
+  platforms?: Record<string, string | null> | null;
+}
+
+/** Coin id → network names (Solana first) for every coin with a Solana address.
+ *  The full coin list is one large response, so it is kept for a day. */
+function getSolanaCoins(): Promise<Map<string, string[]>> {
+  return cached("coins:solana", 24 * 60 * 60 * 1000, async () => {
+    const list = await cgGet<CgListCoin[]>("/coins/list", { include_platform: "true" }, { timeoutMs: 30_000 });
+    const out = new Map<string, string[]>();
+    for (const c of list) if (c?.id && c.platforms?.solana) out.set(c.id, chainNames(c.platforms));
+    return out;
+  });
+}
+
+/** A tokenized category, kept to coins that have a Solana address.
+ *  If the address list can't be loaded, the category comes back unfiltered rather than empty. */
+function getCategoryAssets(kind: AssetKind): Promise<Asset[]> {
+  return cached(`category:${kind}`, LIST_TTL, async () => {
     const cat = KIND_CATEGORY[kind];
     if (!cat) return [];
+    const [data, solana] = await Promise.all([
+      cgGet<CgMarket[]>("/coins/markets", {
+        vs_currency: "usd",
+        category: cat,
+        // Largest page CoinGecko serves. The category spans every chain, and the Solana
+        // tokens are picked out below, so a smaller page would drop the lower-ranked ones.
+        per_page: 250,
+        sparkline: "true",
+        price_change_percentage: "24h,7d,30d",
+        order: "market_cap_desc",
+      }),
+      getSolanaCoins().catch(() => null),
+    ]);
+    return data
+      .filter((m) => m && m.id && (!solana || solana.has(m.id)))
+      .map((m) => mapMarket(m, kind, solana?.get(m.id) ?? []));
+  });
+}
+
+function getCryptoAssets(): Promise<Asset[]> {
+  return cached("category:crypto", LIST_TTL, async () => {
     const data = await cgGet<CgMarket[]>("/coins/markets", {
       vs_currency: "usd",
-      category: cat,
-      platforms: "solana",
-      per_page: 100,
+      order: "market_cap_desc",
+      per_page: 50,
       sparkline: "true",
       price_change_percentage: "24h,7d,30d",
-      order: "market_cap_desc",
     });
-    return data.filter((m) => m && m.id).map((m) => mapMarket(m, kind));
+    return data.filter((m) => m && m.id).map((m) => mapMarket(m, "crypto", KNOWN_CHAINS[m.id] ? [KNOWN_CHAINS[m.id]] : []));
   });
+}
+
+/** Assets of one kind. The lists never share an asset: see RWA_KINDS, and crypto leaves out tokenized assets. */
+export async function getAssets(kind: AssetKind): Promise<Asset[]> {
+  if (kind === "crypto") {
+    const [list, tokenized] = await Promise.all([
+      getCryptoAssets(),
+      Promise.all(RWA_KINDS.map((k) => getCategoryAssets(k).catch(() => [] as Asset[]))),
+    ]);
+    const taken = new Set(tokenized.flat().map((a) => a.id));
+    return list.filter((a) => !taken.has(a.id));
+  }
+  const i = RWA_KINDS.indexOf(kind);
+  const [list, before] = await Promise.all([
+    getCategoryAssets(kind),
+    Promise.all(RWA_KINDS.slice(0, Math.max(i, 0)).map((k) => getCategoryAssets(k).catch(() => [] as Asset[]))),
+  ]);
+  const taken = new Set(before.flat().map((a) => a.id));
+  return list.filter((a) => !taken.has(a.id));
 }
 
 interface CgCoin {
@@ -189,33 +293,39 @@ interface CgCoin {
   } | null;
 }
 
-function guessKind(categories: string[] | null, platforms: Record<string, string | null> | null): AssetKind {
+/** Kind from CoinGecko's category names, checked in the same order as RWA_KINDS so a token
+ *  gets the same kind here as in the lists. Anything else, including RWA-sector crypto such as ONDO, is crypto. */
+function guessKind(categories: string[] | null): AssetKind {
   const cats = (categories ?? []).map((c) => c.toLowerCase());
-  if (cats.some((c) => c.includes("tokenized stock") || c === "tokenized stocks")) return "stock";
-  if (cats.some((c) => c.includes("etf"))) return "etf";
-  if (cats.some((c) => c.includes("commodit") || c.includes("gold") || c.includes("silver") || c.includes("treasur") || c.includes("uranium"))) return "commodity";
-  // default: if it lives on solana and has tokenized/rwa markers -> stock, else crypto
-  const rwa = cats.some((c) => c.includes("tokenized") || c.includes("real world") || c.includes("rwa") || c.includes("xstock") || c.includes("bstock") || c.includes("ondo"));
-  if (rwa) return "stock";
-  const hasSol = platforms ? Object.keys(platforms).includes("solana") : false;
-  if (hasSol) return "stock";
+  const has = (...keys: string[]) => cats.some((c) => keys.some((k) => c.includes(k)));
+  if (has("tokenized commodit", "tokenized gold", "tokenized silver")) return "commodity";
+  if (has("tokenized exchange-traded fund", "tokenized etf")) return "etf";
+  if (has("tokenized stock", "xstocks")) return "stock";
   return "crypto";
 }
 
+/** Asset detail, or null if CoinGecko has no coin with this id. Other failures throw. */
 export async function getAssetDetail(id: string): Promise<AssetDetail | null> {
-  return cached(`asset:${id}`, 10 * 60 * 1000, async () => {
-    const d = await cgGet<CgCoin>(`/coins/${id}`, {
-      localization: "false",
-      tickers: "false",
-      market_data: "true",
-      community_data: "false",
-      developer_data: "false",
-      sparkline: "false",
-    });
+  return cached(`asset:${id}`, 2 * 60 * 1000, async () => {
+    let d: CgCoin;
+    try {
+      d = await cgGet<CgCoin>(`/coins/${encodeURIComponent(id)}`, {
+        localization: "false",
+        tickers: "false",
+        market_data: "true",
+        community_data: "false",
+        developer_data: "false",
+        sparkline: "false",
+      });
+    } catch (e) {
+      if (e instanceof CoinGeckoError && e.status === 404) return null;
+      throw e;
+    }
     const md = d.market_data ?? {};
     const platformsMap = d.platforms ?? {};
-    const platforms = Object.keys(platformsMap).filter(Boolean).map((p) => (p === "solana" ? "Solana" : p));
-    const kind = guessKind(d.categories ?? null, platformsMap);
+    const chains = chainNames(platformsMap);
+    const platforms = chains.length ? chains : KNOWN_CHAINS[d.id] ? [KNOWN_CHAINS[d.id]] : [];
+    const kind = guessKind(d.categories ?? null);
     const world: Asset["world"] = kind === "crypto" ? "crypto" : "rwa";
     const descRaw = d.description?.en ?? "";
     const description = descRaw ? descRaw.replace(/<[^>]+>/g, "").slice(0, 600) : null;
@@ -250,6 +360,34 @@ export async function getAssetDetail(id: string): Promise<AssetDetail | null> {
       athDate: md.ath_date?.usd ?? null,
       atlDate: md.atl_date?.usd ?? null,
       fdv: md.fully_diluted_valuation?.usd ?? null,
+      solanaAddress: platformsMap.solana || null,
+    };
+  });
+}
+
+interface CgOnchain<A> {
+  data?: { attributes?: A | null } | null;
+}
+
+function toNumber(v: unknown): number | null {
+  const n = typeof v === "string" && v.trim() ? Number(v) : typeof v === "number" ? v : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Liquidity (USD in the token's Solana pools) and holder count, from CoinGecko's on-chain data.
+ *  Either value can be null; throws only when both requests fail. */
+export async function getSolanaTokenStats(address: string): Promise<{ liquidityUsd: number | null; holders: number | null }> {
+  return cached(`onchain:solana:${address}`, 5 * 60 * 1000, async () => {
+    const path = `/onchain/networks/solana/tokens/${encodeURIComponent(address)}`;
+    const opts = { timeoutMs: 5000, retry: false };
+    const [token, info] = await Promise.allSettled([
+      cgGet<CgOnchain<{ total_reserve_in_usd?: string | null }>>(path, {}, opts),
+      cgGet<CgOnchain<{ holders?: { count?: number | null } | null }>>(`${path}/info`, {}, opts),
+    ]);
+    if (token.status === "rejected" && info.status === "rejected") throw token.reason;
+    return {
+      liquidityUsd: token.status === "fulfilled" ? toNumber(token.value.data?.attributes?.total_reserve_in_usd) : null,
+      holders: info.status === "fulfilled" ? toNumber(info.value.data?.attributes?.holders?.count) : null,
     };
   });
 }
@@ -275,9 +413,16 @@ function downsample(points: ChartPoint[], max = 180): ChartPoint[] {
   return out;
 }
 
+/** Price, market cap and volume history, or null if CoinGecko has no coin with this id. Other failures throw. */
 export async function getPriceSeries(id: string, days: number): Promise<PriceSeries | null> {
   return cached(`price:${id}:${days}`, 5 * 60 * 1000, async () => {
-    const d = await cgGet<CgChart>(`/coins/${id}/market_chart`, { vs_currency: "usd", days });
+    let d: CgChart;
+    try {
+      d = await cgGet<CgChart>(`/coins/${encodeURIComponent(id)}/market_chart`, { vs_currency: "usd", days });
+    } catch (e) {
+      if (e instanceof CoinGeckoError && e.status === 404) return null;
+      throw e;
+    }
     const map = (arr: [number, number][] | undefined): ChartPoint[] =>
       downsample((arr ?? []).map(([t, v]) => ({ t, v })));
     return {

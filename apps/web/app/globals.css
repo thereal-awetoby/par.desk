@@ -671,6 +671,9 @@ table.data { min-width: 720px; }
 /* detail chart helpers */
 .chart-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .chart-empty { border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--sheet); }
+.chart-failed, .compare-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.chart-failed { color: var(--muted); font-size: 14px; }
+.chart-failed p, .compare-failed p { margin: 0; }
 
 /* ---------- UI refresh: motion, texture, richness ---------- */
 @keyframes hero-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }

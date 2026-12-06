@@ -31,6 +31,7 @@ export default function Footer() {
             <h5>Data</h5>
             <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a>
             <a href="https://www.coingecko.com/en/categories/tokenized-stock" target="_blank" rel="noreferrer">Tokenized stocks</a>
+            <a href="https://finnhub.io" target="_blank" rel="noreferrer">Finnhub</a>
             <a href="https://solana.com" target="_blank" rel="noreferrer">Solana</a>
           </div>
 
@@ -43,7 +44,7 @@ export default function Footer() {
         </div>
 
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} Par. Data from CoinGecko.</span>
+          <span>© {new Date().getFullYear()} Par. Data from CoinGecko and Finnhub.</span>
           <span>For information only — not financial advice. Tokenized assets carry risk.</span>
         </div>
       </div>

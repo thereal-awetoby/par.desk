@@ -9,16 +9,14 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Watchlist — Par" };
 
 export default async function WatchlistPage() {
+  // The lists never share an asset (see getAssets), so they can simply be joined.
   const lists = await Promise.all(KINDS.map((k) => getAssets(k).catch(() => [] as Asset[])));
-  // An asset can appear in more than one list; the first one wins, so tokenized kinds come before crypto.
-  const byId = new Map<string, Asset>();
-  for (const a of lists.flat()) if (!byId.has(a.id)) byId.set(a.id, a);
 
   return (
     <>
       <PageBand back="/app" eyebrow="Watchlist" title="Assets you follow" sub="Prices for the assets you add. The list is saved in this browser." />
       <div className="wrap page-body">
-        <WatchlistView assets={[...byId.values()]} />
+        <WatchlistView assets={lists.flat()} />
       </div>
     </>
   );

@@ -21,6 +21,8 @@ function ArrowIcon() {
 // The app itself: the market in a few numbers, then every asset in one table.
 export default async function AppPage({ searchParams }: { searchParams: Promise<{ kind?: string; q?: string; focus?: string }> }) {
   const [sp, { all, rwaMcap, rwaVolume, rwaCount }] = await Promise.all([searchParams, getHomeData()]);
+  // Every list failed to load. app/error.tsx explains and offers a retry, instead of a page of zeros.
+  if (all.length === 0) throw new Error("No market data from CoinGecko");
   const rwa = all.filter((a) => a.world === "rwa");
   const crypto = all.filter((a) => a.world === "crypto");
   const change = marketChange24h(rwa);

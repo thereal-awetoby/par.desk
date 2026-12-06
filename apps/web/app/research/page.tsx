@@ -10,9 +10,10 @@ const TERMS: { term: string; def: string }[] = [
   { term: "FDV", def: "Fully diluted valuation: price × total supply, the value if every token were in circulation." },
   { term: "24h volume", def: "USD value traded in the last 24 hours across the venues CoinGecko tracks." },
   { term: "Indexed to 100", def: "On the compare chart, every line starts at 100 at the beginning of the selected range. A reading of 112 means the asset is up 12% over that range." },
+  { term: "Share price", def: "Latest price of the US-listed stock or fund a token tracks, from Finnhub. It stays at the last trade while the US market is closed." },
   { term: "Premium / discount", def: "(Token price − underlying price) ÷ underlying price, as a percentage. Shown for tokenized assets when an underlying price is available." },
-  { term: "Liquidity", def: "USD value held in the token's on-chain trading pools." },
-  { term: "Holders", def: "Number of wallets holding the token." },
+  { term: "Liquidity", def: "USD value held in the token's trading pools on Solana, from CoinGecko's on-chain data." },
+  { term: "Holders", def: "Number of Solana wallets holding the token." },
 ];
 
 export default function ResearchPage() {

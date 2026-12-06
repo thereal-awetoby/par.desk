@@ -24,11 +24,13 @@ export default function UnderlyingPanel({
   underlying: UnderlyingQuote | null;
   premiumPct: number | null;
 }) {
-  const ref = kind === "commodity" ? "spot price" : "share price";
-  const refTitle = kind === "commodity" ? "Spot price" : "Share price";
+  // A gold fund token is a commodity tracked by a share price, so the quote decides when there is one.
+  const basis = underlying?.basis ?? (kind === "commodity" ? "spot" : "share");
+  const ref = basis === "spot" ? "spot price" : "share price";
+  const refTitle = basis === "spot" ? "Spot price" : "Share price";
   const asOf = underlying?.asOf ? fmtAsOf(underlying.asOf) : null;
   const gap =
-    premiumPct == null ? "Not available yet"
+    premiumPct == null ? "Not available"
     : Math.abs(premiumPct) < 0.005 ? `Token at the ${ref}`
     : premiumPct > 0 ? `Token above the ${ref}`
     : `Token below the ${ref}`;
@@ -48,7 +50,7 @@ export default function UnderlyingPanel({
         <div className="underlying-cell">
           <div className="stat-lbl">{underlying ? `${underlying.symbol} ${ref}` : refTitle}</div>
           <div className="underlying-val">{underlying ? usd(underlying.price) : "—"}</div>
-          <div className="underlying-sub">{underlying ? underlying.label : "Not available yet"}</div>
+          <div className="underlying-sub">{underlying ? underlying.label : "Not available"}</div>
         </div>
         <div className="underlying-cell">
           <div className="stat-lbl">Premium / discount</div>
