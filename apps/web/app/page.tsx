@@ -66,7 +66,7 @@ export default async function LandingPage() {
             <div className="hero-copy">
               <p className="eyebrow hero-eyebrow">Solana · Tokenized real-world assets · vs crypto</p>
               <h1 className="hero-title">
-                Stocks, gold and bitcoin<br />on <span className="accent-word">one chain<svg className="uw" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 C 28 3, 58 12, 88 6 S 114 9, 117 5" pathLength={100} /></svg></span>.
+                Stocks, gold and bitcoin<br />on <span className="accent-word">one chart<svg className="uw" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 C 28 3, 58 12, 88 6 S 114 9, 117 5" pathLength={100} /></svg></span>.
               </h1>
               <p className="hero-sub">
                 Par tracks tokenized stocks, ETFs and commodities minted on Solana alongside the crypto market — same data, same clock, one honest view of both worlds.

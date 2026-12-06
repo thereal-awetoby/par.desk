@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { Asset, AssetKind } from "@/lib/types";
+import type { Asset, AssetKind, PremiumRow } from "@/lib/types";
 import { removeWatch, useWatchlist } from "@/lib/watchlist";
+import { usePremiums, type Premiums } from "@/lib/premiums";
+import { fmtGap, REGIME_LABEL } from "@/lib/regime";
 import { usd } from "@/lib/format";
 import AssetAvatar from "./AssetAvatar";
 import Sparkline from "./Sparkline";
+import GapDot from "./GapDot";
 
 const KIND_BADGE: Record<AssetKind, string> = { stock: "Stock", etf: "ETF", commodity: "Cmdty", crypto: "Crypto" };
 
@@ -16,6 +19,20 @@ function Delta({ v }: { v: number | null }) {
   if (v == null) return <span className="delta flat">—</span>;
   const up = v >= 0;
   return <span className={`delta ${up ? "up" : "down"}`}>{up ? "▲" : "▼"} {Math.abs(v).toFixed(2)}%</span>;
+}
+
+/** A token's gap to its share with its label. Crypto has no share, so its cell stays empty. */
+function Gap({ a, row, state }: { a: Asset; row: PremiumRow | undefined; state: Premiums }) {
+  if (a.world !== "rwa" || state.status === "off") return null;
+  if (state.status === "loading") return <span className="skeleton prem-skel" aria-hidden="true" />;
+  if (!row) return <span className="delta flat">—</span>;
+  return (
+    <span className="prem" title={`${REGIME_LABEL[row.regime]}: token ${usd(row.price)}, ${row.ticker} share ${usd(row.share)}`}>
+      <GapDot regime={row.regime} />
+      <span className="sr-only">{REGIME_LABEL[row.regime]}, </span>
+      {fmtGap(row.premiumPct)}
+    </span>
+  );
 }
 
 function CloseIcon() {
@@ -34,7 +51,7 @@ function RemoveButton({ id, name }: { id: string; name: string }) {
   );
 }
 
-function AssetRow({ a }: { a: Asset }) {
+function AssetRow({ a, premium, premiums }: { a: Asset; premium: PremiumRow | undefined; premiums: Premiums }) {
   return (
     <li className="wl-row">
       <Link href={`/asset/${encodeURIComponent(a.id)}`} className="wl-asset">
@@ -50,7 +67,9 @@ function AssetRow({ a }: { a: Asset }) {
       <span className="wl-num wl-price">
         {usd(a.price)}
         <span className="wl-chg-sm"><Delta v={a.change24h} /></span>
+        {a.world === "rwa" && premium && <span className="wl-chg-sm"><Gap a={a} row={premium} state={premiums} /></span>}
       </span>
+      {premiums.status !== "off" && <span className="wl-num wl-gap"><Gap a={a} row={premium} state={premiums} /></span>}
       <span className="wl-num wl-24h"><Delta v={a.change24h} /></span>
       <span className="wl-num wl-7d"><Delta v={a.change7d} /></span>
       <span className="wl-spark"><Sparkline values={a.spark} width={96} height={30} /></span>
@@ -61,6 +80,8 @@ function AssetRow({ a }: { a: Asset }) {
 
 export default function WatchlistView({ assets }: { assets: Asset[] }) {
   const ids = useWatchlist();
+  const premiums = usePremiums(ids);
+  const premiumById = premiums.status === "ready" ? premiums.byId : null;
   const byId = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
   const [extra, setExtra] = useState<Record<string, Extra>>({});
 
@@ -108,11 +129,15 @@ export default function WatchlistView({ assets }: { assets: Asset[] }) {
           </Link>
         )}
       </div>
-      <div className="wl">
+      {/* Without share prices there's no gap column. */}
+      <div className={premiums.status === "off" ? "wl" : "wl has-gap"}>
         <div className="wl-head" aria-hidden="true">
           <span>Asset</span>
           <span className="wl-type">Type</span>
           <span className="wl-num">Price</span>
+          {premiums.status !== "off" && (
+            <span className="wl-num wl-gap" title="Token price against the latest US price of the share it tracks">Gap to share</span>
+          )}
           <span className="wl-num wl-24h">24h</span>
           <span className="wl-num wl-7d">7d</span>
           <span className="wl-num wl-spark">7-day trend</span>
@@ -139,7 +164,7 @@ export default function WatchlistView({ assets }: { assets: Asset[] }) {
                 </li>
               );
             }
-            return <AssetRow key={id} a={entry} />;
+            return <AssetRow key={id} a={entry} premium={premiumById?.get(id)} premiums={premiums} />;
           })}
         </ul>
       </div>
