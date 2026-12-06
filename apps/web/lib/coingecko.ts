@@ -2,8 +2,9 @@ import { cached } from "./cache";
 import type { Asset, AssetDetail, AssetKind, ChartPoint, PriceSeries } from "./types";
 
 // COINGECKO_API_KEY is optional: without it the keyless public API is used, with lower limits.
-// Demo and paid keys look alike but use different hosts and headers. Requests start on the Demo
-// host and switch once, for the life of the server, if CoinGecko answers that the key is a paid one.
+// Paid keys, hackathon keys included, go to pro-api.coingecko.com in x-cg-pro-api-key; free Demo
+// keys go to api.coingecko.com in x-cg-demo-api-key. The two look alike, so requests start on the
+// paid host and switch once, for the life of the server, if CoinGecko answers that it's a Demo key.
 const KEY = process.env.COINGECKO_API_KEY?.trim() || undefined;
 type Plan = "demo" | "pro";
 const state = globalThis as unknown as { __coingeckoPlan?: Plan };
@@ -30,7 +31,7 @@ async function cgGet<T>(
   params: Record<string, string | number> = {},
   { timeoutMs = 12_000, retry = true }: { timeoutMs?: number; retry?: boolean } = {},
 ): Promise<T> {
-  let plan: Plan = state.__coingeckoPlan ?? "demo";
+  let plan: Plan = state.__coingeckoPlan ?? "pro";
   const get = () => request(path, params, timeoutMs, plan);
   let res = await get();
   if (KEY && (res.status === 400 || res.status === 401)) {
