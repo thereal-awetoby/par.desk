@@ -95,7 +95,12 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             <div className="detail-side">
               <div className="detail-price">
                 <span className="big">{usd(d.price)}</span>
-                <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
+                {d.volume === 0 ? (
+                  // No trades means the price is the last one traded, so a 24h change would read as live.
+                  <span className="detail-change flat">No trades in 24h</span>
+                ) : (
+                  <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
+                )}
               </div>
               <WatchButton id={d.id} />
             </div>
@@ -128,6 +133,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             key={d.solanaAddress}
             mint={d.solanaAddress}
             symbol={d.symbol}
+            volume24h={d.volume}
             premiumPct={d.underlying ? d.premiumPct ?? null : null}
             reference={d.underlying ? `${d.underlying.symbol} ${d.underlying.basis === "spot" ? "spot price" : "share price"}` : null}
           />

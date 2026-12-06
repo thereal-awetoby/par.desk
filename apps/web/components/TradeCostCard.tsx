@@ -72,11 +72,14 @@ function Row({ usd, q }: { usd: number; q: TradeQuote }) {
 export default function TradeCostCard({
   mint,
   symbol,
+  volume24h,
   premiumPct,
   reference,
 }: {
   mint: string;
   symbol: string;
+  /** The token's 24h trading volume in USD, which explains a missing route when it's zero. */
+  volume24h: number | null;
   /** The token's gap to its share or spot price, in percent, when Par has one. */
   premiumPct: number | null;
   /** What the gap is measured against, e.g. "NVDA share price". */
@@ -109,7 +112,12 @@ export default function TradeCostCard({
       </p>
     );
   } else if (first.status === "no-route") {
-    meaning = <p>Jupiter can’t route a {order(TRADE_SIZES[0])} swap for {sym} right now, so there’s no cost to show.</p>;
+    meaning = (
+      <p>
+        Jupiter can’t route a {order(TRADE_SIZES[0])} swap for {sym} right now, so there’s no cost to show.
+        {volume24h === 0 ? " It didn’t trade at all in the last 24 hours." : null}
+      </p>
+    );
   } else if (first.status === "busy" || first.status === "failed") {
     meaning = (
       <div className="trade-cost-retry">

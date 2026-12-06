@@ -46,7 +46,10 @@ function meaning({
       return `${lead} The token trades well under the share price.`;
     case "dislocated":
       if (because === "thin") {
-        return `${lead} The token traded ${volume24h != null ? `$${compact(volume24h)}` : "very little"} in the last 24 hours, so its price may not be one you could buy or sell at.`;
+        // With no trades at all, "$1,000 buys …" would describe a price nobody can trade at.
+        return volume24h === 0
+          ? `The token didn’t trade in the last 24 hours, so the ${fmtGap(pct)} gap compares its last trade with the ${ref}, not a price you could buy or sell at now.`
+          : `${lead} The token traded ${volume24h != null ? `$${compact(volume24h)}` : "very little"} in the last 24 hours, so its price may not be one you could buy or sell at.`;
       }
       return session
         ? `${lead} The US market is closed, so the ${ref} is ${closeDay(session, now)} close and the gap shows how far the token has moved since. Trading resumes ${nyDayName(session.nextOpen, now)} at ${nyClock(session.nextOpen)}.`

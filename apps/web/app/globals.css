@@ -655,6 +655,7 @@ table.data { min-width: 720px; }
 .detail-change { font-family: var(--mono); font-size: 15px; font-variant-numeric: tabular-nums; }
 .detail-change.up { color: var(--up); }
 .detail-change.down { color: var(--down); }
+.detail-change.flat { color: var(--muted); }
 .detail-change span { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 24px; }
 .stat-cell { padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -1062,6 +1063,7 @@ table.data.trade-cost-table tbody tr:hover { background: none; cursor: default; 
 .band .detail-price .big { color: #f5f0e2; }
 .band .detail-change.up { color: #7fdc9f; }
 .band .detail-change.down { color: #ff9479; }
+.band .detail-change.flat { color: var(--dark-muted); }
 .band .detail-change span { color: var(--dark-muted); }
 .band .watch-btn { background: rgba(245, 240, 226, 0.08); border-color: rgba(245, 240, 226, 0.28); color: #f5f0e2; }
 .band .watch-btn:hover { border-color: rgba(245, 240, 226, 0.55); }
