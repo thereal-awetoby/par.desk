@@ -4,6 +4,7 @@ import { marketIndex } from "@/lib/home";
 import { usd } from "@/lib/format";
 import AssetAvatar from "./AssetAvatar";
 import WorldsChart from "./WorldsChart";
+import PremiumGaps from "./PremiumGaps";
 
 function Change({ v }: { v: number | null }) {
   if (v == null) return <span className="hl-ch">—</span>;
@@ -23,7 +24,8 @@ function Row({ a, value }: { a: Asset; value: string }) {
   );
 }
 
-/** The three cards at the top of the markets page: the market in one chart, the most traded tokens and the biggest gainers. */
+/** The cards at the top of the markets page: the market in one chart, the most traded tokens, the biggest
+ *  gainers, and the tokens furthest from their shares. */
 export default function MarketHighlights({
   rwa,
   crypto,
@@ -77,6 +79,8 @@ export default function MarketHighlights({
           {movers.map((a) => <Row key={a.id} a={a} value={usd(a.price)} />)}
         </ul>
       </section>
+
+      <PremiumGaps />
     </div>
   );
 }

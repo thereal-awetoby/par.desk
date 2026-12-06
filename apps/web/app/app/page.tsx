@@ -26,7 +26,8 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const rwa = all.filter((a) => a.world === "rwa");
   const crypto = all.filter((a) => a.world === "crypto");
   const change = marketChange24h(rwa);
-  const initialKind = KINDS.find((k) => k === sp.kind) ?? "all";
+  // Tokenized assets first. A search from the header covers everything.
+  const initialKind = KINDS.find((k) => k === sp.kind) ?? (sp.kind === "all" || sp.q ? "all" : "rwa");
   const guides = GUIDES.filter((g) => typeof g.body === "string").slice(0, 4);
 
   const summary = (
