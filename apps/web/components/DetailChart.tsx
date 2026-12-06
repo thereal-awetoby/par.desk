@@ -23,7 +23,8 @@ export default function DetailChart({ id, height = 360 }: { id: string; height?:
   const [days, setDays] = useState(30);
   const [series, setSeries] = useState<PriceSeries | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
 
   useEffect(() => {
@@ -39,19 +40,23 @@ export default function DetailChart({ id, height = 360 }: { id: string; height?:
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    setError(null);
+    setFailed(false);
     setHover(null);
     fetch(`/api/price/${encodeURIComponent(id)}?days=${days}`)
-      .then((r) => r.json())
-      .then((j) => {
+      .then(async (r) => {
+        // 404: CoinGecko has no history for this asset, which the empty state below covers.
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return (await r.json()) as PriceSeries;
+      })
+      .then((s) => {
         if (!alive) return;
-        if (j.error) setError(j.error);
-        else setSeries(j as PriceSeries);
+        setSeries(s);
         setLoading(false);
       })
-      .catch((e) => { if (alive) { setError(e.message); setLoading(false); } });
+      .catch(() => { if (alive) { setSeries(null); setFailed(true); setLoading(false); } });
     return () => { alive = false; };
-  }, [id, days]);
+  }, [id, days, attempt]);
 
   const pts = series?.points ?? [];
   const up = pts.length > 1 ? pts[pts.length - 1].v >= pts[0].v : true;
@@ -110,7 +115,7 @@ export default function DetailChart({ id, height = 360 }: { id: string; height?:
       <div className="chart-head" style={{ marginBottom: 10 }}>
         <div>
           <div className="price" style={{ fontFamily: "var(--serif)", fontSize: 30, fontVariantNumeric: "tabular-nums" }}>
-            {shown ? usd(shown.v) : "…"}
+            {shown ? usd(shown.v) : loading ? "…" : "—"}
           </div>
           <div className="small" style={{ marginTop: 2, color: "var(--muted)" }}>
             {hover !== null ? fmtDate(shown.t, days) : series ? `${up ? "+" : "−"}${Math.abs(((pts[pts.length - 1]?.v ?? 0) - (pts[0]?.v ?? 0)) / (pts[0]?.v || 1) * 100).toFixed(2)}% · ${days >= 365 ? "1Y" : days + "D"}` : ""}
@@ -130,8 +135,11 @@ export default function DetailChart({ id, height = 360 }: { id: string; height?:
       <div ref={wrapRef} style={{ position: "relative" }} className="detail-chart-wrap">
         {loading ? (
           <div className="skeleton" style={{ height, borderRadius: "var(--radius)" }} aria-label="Loading chart" />
-        ) : error ? (
-          <div className="chart-empty" style={{ height, display: "grid", placeItems: "center", color: "var(--down)", border: "1px dashed #e7c4bc", borderRadius: "var(--radius)", background: "#fdf3f0" }}>{error}</div>
+        ) : failed ? (
+          <div className="chart-empty chart-failed" style={{ height }}>
+            <p>Prices for this range didn’t load.</p>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </div>
         ) : pts.length < 2 ? (
           <div className="chart-empty" style={{ height, display: "grid", placeItems: "center", color: "var(--muted)", border: "1px dashed var(--line-strong)", borderRadius: "var(--radius)", background: "var(--sheet)" }}>No chart data for this range.</div>
         ) : (
@@ -161,7 +169,7 @@ export default function DetailChart({ id, height = 360 }: { id: string; height?:
           </svg>
         )}
 
-        {hover !== null && shown && !loading && !error && pts.length >= 2 && (
+        {hover !== null && shown && !loading && !failed && pts.length >= 2 && (
           <div className="cg-tip" style={{ left: Math.min(w - 180, Math.max(8, (x(shown.t) ?? 0) + 14)), top: 12, background: "var(--sheet)", border: "1px solid var(--line)", boxShadow: "var(--shadow-md)" }}>
             <div className="head" style={{ color: "var(--ink)" }}>{fmtDate(shown.t, days)}</div>
             <div className="row"><span className="lbl" style={{ color: "var(--muted)" }}>Price</span><span className="val" style={{ color: "var(--ink)" }}>{usd(shown.v)}</span></div>

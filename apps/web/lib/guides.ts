@@ -30,7 +30,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "premium-and-discount",
     title: "Premium and discount",
-    body: "A token can trade above or below the asset it tracks. Par shows the gap as (token price − underlying price) ÷ underlying price. A positive number is a premium and a negative one is a discount. Gaps tend to be small while the stock market is open, and wider when it is closed or when on-chain liquidity is thin.",
+    body: "A token can trade above or below the asset it tracks. Par shows the gap as (token price − underlying price) ÷ underlying price, using the latest US market price from Finnhub as the underlying price. A positive number is a premium and a negative one is a discount. Gaps tend to be small while the stock market is open, and wider when it is closed or when on-chain liquidity is thin.",
   },
   {
     slug: "nights-and-weekends",
@@ -50,7 +50,7 @@ export const GUIDES: Guide[] = [
       { label: "Issuer and custody", text: "the token depends on the issuer holding the underlying asset." },
       { label: "Liquidity", text: "in thin on-chain pools, large trades move the price." },
       { label: "Access", text: "tokenized stocks are not offered in every country, including the United States." },
-      { label: "Data", text: "prices here come from one provider and are cached for a few minutes." },
+      { label: "Data", text: "token prices come from CoinGecko and share prices from Finnhub, and both are cached for a few minutes at most." },
     ],
   },
 ];

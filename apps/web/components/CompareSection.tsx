@@ -29,7 +29,8 @@ export default function CompareSection({
   const [days, setDays] = useState(defaultDays);
   const [series, setSeries] = useState<CompareSeries[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [allAssets, setAllAssets] = useState<Asset[]>([]);
   const [meta, setMeta] = useState<Map<string, Asset>>(new Map());
 
@@ -37,19 +38,27 @@ export default function CompareSection({
 
   useEffect(() => {
     let alive = true;
+    setFailed(false);
+    // Nothing picked: the chart asks for a pick, so there is nothing to load.
+    if (!idsKey) {
+      setSeries([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    setError(null);
     fetch(`/api/compare?ids=${encodeURIComponent(idsKey)}&days=${days}`)
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return (await r.json()) as { series?: CompareSeries[] };
+      })
       .then((j) => {
         if (!alive) return;
-        if (j.error) setError(j.error);
         setSeries(j.series ?? []);
         setLoading(false);
       })
-      .catch((e) => { if (alive) { setError(e.message); setLoading(false); } });
+      .catch(() => { if (alive) { setFailed(true); setLoading(false); } });
     return () => { alive = false; };
-  }, [idsKey, days]);
+  }, [idsKey, days, attempt]);
 
   // load full asset list once for picker + meta
   useEffect(() => {
@@ -95,8 +104,11 @@ export default function CompareSection({
           <div className="chart-skel" style={{ height: 340, display: "grid", placeItems: "center" }}>
             <span style={{ color: "#6f6555", fontFamily: "var(--mono)", fontSize: 13, position: "relative", zIndex: 1 }}>Loading live comparison…</span>
           </div>
-        ) : error ? (
-          <div className="compare-empty" style={{ color: "#ff8a70" }}>{error}</div>
+        ) : failed ? (
+          <div className="compare-empty compare-failed">
+            <p>The comparison didn’t load.</p>
+            <button type="button" className="btn btn-ghost-light btn-sm" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </div>
         ) : (
           <CompareChart series={series} days={days} onDaysChange={setDays} />
         )}

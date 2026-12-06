@@ -8,6 +8,7 @@ import Sparkline from "@/components/Sparkline";
 import BackButton from "@/components/BackButton";
 import WatchButton from "@/components/WatchButton";
 import UnderlyingPanel from "@/components/UnderlyingPanel";
+import { getMarketExtras } from "@/lib/underlying";
 import { usd, compact, pct, num } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -41,13 +42,16 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 
 export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const d = await getAssetDetail(id).catch(() => null);
-  if (!d) notFound();
+  // null means CoinGecko has no such asset. Other failures reach app/error.tsx, which offers a retry.
+  const detail = await getAssetDetail(id);
+  if (!detail) notFound();
 
-  const [relatedAssets, sparkSeries] = await Promise.all([
-    getAssets(d.kind).catch(() => []),
-    getPriceSeries(d.id, 7).catch(() => null),
+  const [relatedAssets, sparkSeries, extras] = await Promise.all([
+    getAssets(detail.kind).catch(() => []),
+    getPriceSeries(detail.id, 7).catch(() => null),
+    getMarketExtras(detail).catch(() => null),
   ]);
+  const d = { ...detail, ...(extras ?? {}) };
   const spark = sparkSeries?.points.map((p) => p.v) ?? [];
   const related = relatedAssets
     .filter((a) => a.id !== d.id)
@@ -56,6 +60,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
 
   const chains = d.platforms.length ? d.platforms : ["—"];
   const moreChains = Math.max(0, chains.length - 4);
+  const solanaSub = d.solanaAddress ? "On Solana" : undefined;
   const compareHref = `/compare?ids=${encodeURIComponent([...new Set([d.id, "bitcoin", "solana", "sp500-xstock"])].join(","))}`;
   const description = stripHtml(d.description);
 
@@ -117,8 +122,8 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             <div className="stat-grid">
               <Stat label="Market cap" value={compact(d.marketCap)} />
               <Stat label="24h volume" value={compact(d.volume)} />
-              <Stat label="Liquidity" value={compact(d.liquidityUsd)} />
-              <Stat label="Holders" value={num(d.holders)} />
+              <Stat label="Liquidity" value={compact(d.liquidityUsd)} sub={solanaSub} />
+              <Stat label="Holders" value={num(d.holders)} sub={solanaSub} />
               <Stat label="FDV" value={d.fdv ? compact(d.fdv) : "—"} />
               <Stat label="Circulating supply" value={d.supply ? num(d.supply) : "—"} />
               <Stat label="24h high" value={usd(d.high24h)} />

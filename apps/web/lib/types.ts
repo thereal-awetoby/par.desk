@@ -30,10 +30,12 @@ export interface Asset {
 export interface UnderlyingQuote {
   /** Ticker or code of the underlying, e.g. "NVDA", "SPY", "XAU". */
   symbol: string;
-  /** What the price refers to, shown under the value, e.g. "NVIDIA on Nasdaq" or "Gold, per troy ounce". */
+  /** Where the price comes from, shown under the value, e.g. "US market, via Finnhub". */
   label: string;
   /** USD price for the amount one token represents (apply any token multiplier first). */
   price: number;
+  /** "share" for a stock or fund share price, "spot" for a commodity's market price. */
+  basis: "share" | "spot";
   /** ISO time of the quote, if known. */
   asOf?: string | null;
 }
@@ -46,13 +48,15 @@ export interface AssetDetail extends Asset {
   athDate: string | null;
   atlDate: string | null;
   fdv: number | null;
+  /** The token's mint address on Solana, if it has one. */
+  solanaAddress: string | null;
   /** Underlying real-world price, for tokenized assets. The asset page shows "—" until this is set. */
   underlying?: UnderlyingQuote | null;
   /** ((token price − underlying price) ÷ underlying price) × 100. */
   premiumPct?: number | null;
-  /** USD liquidity across the token's on-chain pools. */
+  /** USD liquidity across the token's pools on Solana. */
   liquidityUsd?: number | null;
-  /** Number of wallets holding the token. */
+  /** Number of Solana wallets holding the token. */
   holders?: number | null;
 }
 
