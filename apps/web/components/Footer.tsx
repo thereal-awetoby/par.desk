@@ -18,14 +18,13 @@ export default function Footer() {
 
           <div className="footer-col">
             <h5>Explore</h5>
-            <Link href="/app">Dashboard</Link>
-            <Link href="/markets">All assets</Link>
+            <Link href="/app">Markets</Link>
             <Link href="/compare">Compare</Link>
             <Link href="/watchlist">Watchlist</Link>
             <Link href="/research">Research</Link>
-            <Link href="/markets?kind=stock">Tokenized stocks</Link>
-            <Link href="/markets?kind=etf">Tokenized ETFs</Link>
-            <Link href="/markets?kind=commodity">Commodities</Link>
+            <Link href="/app?kind=stock">Tokenized stocks</Link>
+            <Link href="/app?kind=etf">Tokenized ETFs</Link>
+            <Link href="/app?kind=commodity">Commodities</Link>
           </div>
 
           <div className="footer-col">

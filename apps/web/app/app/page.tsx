@@ -1,17 +1,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { KIND_LABEL } from "@/lib/coingecko";
-import { getHomeData, KINDS } from "@/lib/home";
-import { usd, pct } from "@/lib/format";
-import CompareSection from "@/components/CompareSection";
-import TickerStrip from "@/components/TickerStrip";
-import CountUp from "@/components/CountUp";
-import AssetAvatar from "@/components/AssetAvatar";
-import Sparkline from "@/components/Sparkline";
+import { getHomeData, marketChange24h, KINDS } from "@/lib/home";
+import { usd } from "@/lib/format";
+import { GUIDES } from "@/lib/guides";
 import PageBand from "@/components/PageBand";
+import MarketHighlights from "@/components/MarketHighlights";
+import MarketsExplorer from "@/components/MarketsExplorer";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Dashboard — Par" };
+export const metadata: Metadata = { title: "Markets — Par" };
 
 function ArrowIcon() {
   return (
@@ -21,104 +18,56 @@ function ArrowIcon() {
   );
 }
 
-// The app itself: no pitch, the numbers first. The landing page (/) does the explaining.
-export default async function AppPage() {
-  const { byKind, ticker, rwaMcap, rwaVolume, rwaCount, cryptoCount, topMover } = await getHomeData();
+// The app itself: the market in a few numbers, then every asset in one table.
+export default async function AppPage({ searchParams }: { searchParams: Promise<{ kind?: string; q?: string; focus?: string }> }) {
+  const [sp, { all, rwaMcap, rwaVolume, rwaCount }] = await Promise.all([searchParams, getHomeData()]);
+  const rwa = all.filter((a) => a.world === "rwa");
+  const crypto = all.filter((a) => a.world === "crypto");
+  const change = marketChange24h(rwa);
+  const initialKind = KINDS.find((k) => k === sp.kind) ?? "all";
+  const guides = GUIDES.filter((g) => typeof g.body === "string").slice(0, 4);
 
-  const moverSpark = topMover?.spark ?? [];
-  const moverSparkUp = moverSpark.length >= 2
-    ? moverSpark[0] <= moverSpark[moverSpark.length - 1]
-    : (topMover?.change24h ?? 0) >= 0;
+  const summary = (
+    <>
+      Par tracks {rwaCount} tokenized stocks, ETFs and commodities on Solana. Their combined market cap is {usd(rwaMcap)} across all chains
+      {change != null && (
+        <>
+          , <span className={change >= 0 ? "band-up" : "band-down"}>{change >= 0 ? "up" : "down"} {Math.abs(change).toFixed(1)}%</span> in the last 24 hours
+        </>
+      )}
+      .
+    </>
+  );
 
   return (
     <>
-      <PageBand
-        back="/"
-        eyebrow="Dashboard"
-        title="Tokenized assets vs crypto"
-        sub={`${rwaCount} tokenized stocks, ETFs and commodities on Solana, next to the top ${cryptoCount} crypto assets.`}
-      >
-        <div className="hero-stats">
-          <div className="hero-stat"><div className="k">Tokenized RWAs</div><div className="v"><CountUp value={rwaCount} format="int" /></div><div className="d">Stocks · ETFs · Commodities on Solana</div></div>
-          <div className="hero-stat"><div className="k">Crypto assets</div><div className="v"><CountUp value={cryptoCount} format="int" /></div><div className="d">Top by market cap</div></div>
-          <div className="hero-stat"><div className="k">RWA market cap</div><div className="v"><CountUp value={rwaMcap} /></div><div className="d">All chains, not only Solana</div></div>
-          <div className="hero-stat"><div className="k">RWA 24h volume</div><div className="v"><CountUp value={rwaVolume} /></div><div className="d">All venues CoinGecko tracks</div></div>
-        </div>
+      <PageBand back="/" eyebrow="Markets" title="Tokenized assets by market cap" sub={summary}>
+        <MarketHighlights rwa={rwa} crypto={crypto} rwaMcap={rwaMcap} rwaVolume={rwaVolume} rwaChange={change} />
       </PageBand>
 
-      <TickerStrip items={ticker} />
-
-      {/* Live chart */}
-      <section className="app-chart">
+      <section className="app-table">
         <div className="wrap">
-          <CompareSection defaultDays={30} />
+          <MarketsExplorer assets={all} initialKind={initialKind} initialQuery={sp.q ?? ""} focusSearch={sp.focus === "search"} />
         </div>
       </section>
 
-      {/* By type */}
-      <section className="section-slim">
+      <section className="app-reads" aria-labelledby="reads-title">
         <div className="wrap">
           <div className="app-head-row">
-            <h2 className="app-h2">Top assets by type</h2>
-            <Link href="/markets" className="app-link">All markets<ArrowIcon /></Link>
+            <h2 id="reads-title" className="app-h2">Research</h2>
+            <Link href="/research" className="app-link">All guides<ArrowIcon /></Link>
           </div>
-          <div className="worlds">
-            {KINDS.map((k) => {
-              const list = [...byKind[k]].sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0)).slice(0, 3);
-              const mcap = byKind[k].reduce((s, a) => s + (a.marketCap ?? 0), 0);
-              return (
-                <Link key={k} href={`/markets?kind=${k}`} className="world-card">
-                  <div className="world-top">
-                    <span className="world-kicker">{KIND_LABEL[k]}</span>
-                    <span className="world-count">{byKind[k].length}</span>
-                  </div>
-                  <p className="world-mcap">{usd(mcap)} market cap</p>
-                  <div className="world-list">
-                    {list.map((a) => (
-                      <div key={a.id} className="world-row">
-                        <AssetAvatar src={a.image} name={a.name} symbol={a.symbol} size={24} />
-                        <span className="world-name">{a.name}</span>
-                        <span className="world-price">{usd(a.price)}</span>
-                        <span className={`delta ${((a.change24h ?? 0) >= 0) ? "up" : "down"}`} style={(a.change24h ?? 0) >= 0 ? { color: "#1e7a46" } : { color: "#b3402e" }}>{pct(a.change24h)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </Link>
-              );
-            })}
+          <div className="read-cards">
+            {guides.map((g) => (
+              <Link key={g.slug} href={`/research#${g.slug}`} className="read-card">
+                <h3>{g.title}</h3>
+                <p>{typeof g.body === "string" ? g.body : ""}</p>
+                <span className="read-src">{g.source ? g.source.label : "Par"}</span>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
-
-      {/* Biggest mover */}
-      {topMover && (
-        <section className="section-slim" style={{ paddingTop: 0 }}>
-          <div className="wrap">
-            <div className="card mover-card">
-              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                <AssetAvatar src={topMover.image} name={topMover.name} symbol={topMover.symbol} size={44} />
-                <div>
-                  <p className="eyebrow" style={{ marginBottom: 6 }}>Biggest mover · 24h</p>
-                  <h3 style={{ fontFamily: "var(--serif)", fontSize: 26, fontWeight: 560, margin: "0 0 4px", lineHeight: 1.1 }}>{topMover.name}</h3>
-                  <p style={{ color: "var(--muted)", fontSize: 14 }}>
-                    {topMover.world === "rwa" ? `Tokenized on Solana · ${KIND_LABEL[topMover.kind]}` : "Crypto native"}
-                  </p>
-                </div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                {moverSpark.length >= 2 && (
-                  <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-                    <Sparkline values={moverSpark} up={moverSparkUp} />
-                  </div>
-                )}
-                <div className="mono" style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>{usd(topMover.price)}</div>
-                <div className={`delta ${(topMover.change24h ?? 0) >= 0 ? "up" : "down"}`} style={{ fontSize: 15, fontWeight: 600, color: (topMover.change24h ?? 0) >= 0 ? "#1e7a46" : "#b3402e" }}>{pct(topMover.change24h)}</div>
-              </div>
-              <Link href={`/asset/${encodeURIComponent(topMover.id)}`} className="btn btn-ink" style={{ gridColumn: "1 / -1", justifySelf: "start" }}>View asset</Link>
-            </div>
-          </div>
-        </section>
-      )}
     </>
   );
 }

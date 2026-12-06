@@ -73,7 +73,7 @@ export default async function LandingPage() {
               </p>
               <div className="hero-ctas">
                 <Link href="/app" className="btn btn-lime">Open the app<ArrowIcon /></Link>
-                <Link href="/markets" className="btn btn-ghost-light">Explore markets</Link>
+                <a href="#how-it-works" className="btn btn-ghost-light">How it works</a>
               </div>
               <p className="l-hero-note">Live data via CoinGecko · No signup · Always free</p>
             </div>
@@ -122,7 +122,7 @@ export default async function LandingPage() {
               const list = [...byKind[k]].sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0)).slice(0, 3);
               return (
                 <Reveal key={k} delay={i * 70}>
-                  <Link href={`/markets?kind=${k}`} className="world-card">
+                  <Link href={`/app?kind=${k}`} className="world-card">
                     <div className="world-top">
                       <span className="world-kicker">{KIND_LABEL[k]}</span>
                       <span className="world-count">{byKind[k].length}</span>
@@ -155,7 +155,7 @@ export default async function LandingPage() {
               const mcap = list.reduce((s, a) => s + (a.marketCap ?? 0), 0);
               return (
                 <Reveal key={k} delay={i * 60}>
-                  <Link href={`/markets?kind=${k}`} className="card stat-card">
+                  <Link href={`/app?kind=${k}`} className="card stat-card">
                     <div className="eyebrow">{KIND_LABEL[k]}</div>
                     <div className="stat-num">{list.length}</div>
                     <div className="stat-sub">assets · {compact(mcap)} mcap</div>
@@ -168,7 +168,7 @@ export default async function LandingPage() {
       </section>
 
       {/* Steps */}
-      <section className="band-dark">
+      <section className="band-dark" id="how-it-works">
         <div className="wrap">
           <Reveal>
             <p className="eyebrow" style={{ color: "var(--accent)" }}>How it works</p>
@@ -207,7 +207,6 @@ export default async function LandingPage() {
               <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
                 <Link href="/app" className="btn btn-lime">Open the app<ArrowIcon /></Link>
                 <Link href="/compare" className="btn btn-ghost">Compare assets</Link>
-                <Link href="/markets" className="btn btn-ghost">Explore markets</Link>
               </div>
             </div>
           </Reveal>

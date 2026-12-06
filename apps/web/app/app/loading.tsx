@@ -2,18 +2,19 @@ import { Bar, BandSkeleton } from "@/components/Skeleton";
 
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-label="Loading dashboard">
+    <div aria-busy="true" aria-label="Loading markets">
       <BandSkeleton>
-        <Bar dark h={110} r={14} style={{ marginTop: 36 }} />
-      </BandSkeleton>
-      <section className="app-chart">
-        <div className="wrap">
-          <Bar dark h={440} r={14} />
+        <div className="highlights">
+          {[0, 1, 2].map((i) => <Bar key={i} dark h={250} r={16} />)}
         </div>
-      </section>
-      <section className="section-slim">
-        <div className="wrap worlds">
-          {[0, 1, 2, 3].map((i) => <Bar key={i} h={220} r={14} />)}
+      </BandSkeleton>
+      <section className="app-table">
+        <div className="wrap">
+          <div className="toolbar">
+            <Bar w={420} h={40} r={10} style={{ maxWidth: "100%" }} />
+            <Bar w={260} h={40} r={10} style={{ marginLeft: "auto" }} />
+          </div>
+          {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton skel-row" />)}
         </div>
       </section>
     </div>

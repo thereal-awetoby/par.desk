@@ -64,10 +64,10 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
       <section className="band">
         <div className="wrap band-inner">
           <div className="band-crumbs">
-            <BackButton fallback="/markets" />
+            <BackButton fallback="/app" />
             <nav className="crumbs" aria-label="Breadcrumb">
-              <span className="crumb"><Link href="/markets">Markets</Link><span className="sep" aria-hidden="true">/</span></span>
-              <span className="crumb"><Link href={`/markets?kind=${d.kind}`}>{KIND_LABEL[d.kind] ?? d.kind}</Link><span className="sep" aria-hidden="true">/</span></span>
+              <span className="crumb"><Link href="/app">Markets</Link><span className="sep" aria-hidden="true">/</span></span>
+              <span className="crumb"><Link href={`/app?kind=${d.kind}`}>{KIND_LABEL[d.kind] ?? d.kind}</Link><span className="sep" aria-hidden="true">/</span></span>
               <span className="crumb"><span className="on">{d.symbol.toUpperCase()}</span></span>
             </nav>
           </div>
@@ -190,17 +190,6 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
         )}
-
-        {/* Sticky mobile action bar */}
-        <div className="mobile-bar">
-          <div className="mb-price">
-            <span className="big">{usd(d.price)}</span>
-            <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
-          </div>
-          <Link href={compareHref} className="btn btn-lime mb-btn">
-            Open in compare
-          </Link>
-        </div>
       </div>
     </>
   );

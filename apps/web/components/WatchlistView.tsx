@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Asset, AssetKind } from "@/lib/types";
 import { removeWatch, useWatchlist } from "@/lib/watchlist";
-import { pct, usd } from "@/lib/format";
+import { usd } from "@/lib/format";
 import AssetAvatar from "./AssetAvatar";
 import Sparkline from "./Sparkline";
 
@@ -15,7 +15,7 @@ type Extra = Asset | "loading" | "missing";
 function Delta({ v }: { v: number | null }) {
   if (v == null) return <span className="delta flat">—</span>;
   const up = v >= 0;
-  return <span className={`delta ${up ? "up" : "down"}`}>{up ? "▲" : "▼"} {pct(v)}</span>;
+  return <span className={`delta ${up ? "up" : "down"}`}>{up ? "▲" : "▼"} {Math.abs(v).toFixed(2)}%</span>;
 }
 
 function CloseIcon() {
@@ -93,7 +93,7 @@ export default function WatchlistView({ assets }: { assets: Asset[] }) {
       <div className="empty">
         <p className="empty-title">No assets yet</p>
         <p>Open any asset and select Add to watchlist to follow it here.</p>
-        <Link href="/markets" className="btn btn-ink">Explore markets</Link>
+        <Link href="/app" className="btn btn-ink">Explore markets</Link>
       </div>
     );
   }
