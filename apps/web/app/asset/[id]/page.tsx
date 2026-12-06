@@ -9,6 +9,8 @@ import BackButton from "@/components/BackButton";
 import WatchButton from "@/components/WatchButton";
 import UnderlyingPanel from "@/components/UnderlyingPanel";
 import SameShareCard from "@/components/SameShareCard";
+import TradeCostCard from "@/components/TradeCostCard";
+import { USDC_MINT } from "@/lib/jupiter";
 import { getMarketExtras } from "@/lib/underlying";
 import { usd, compact, pct, num } from "@/lib/format";
 
@@ -117,6 +119,17 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             session={d.session ?? null}
             gapAtClose={d.gapAtClose ?? null}
             drift={d.drift ?? null}
+          />
+        )}
+
+        {/* What a trade costs on Solana, for tokenized assets */}
+        {d.world === "rwa" && d.solanaAddress && d.solanaAddress !== USDC_MINT && (
+          <TradeCostCard
+            key={d.solanaAddress}
+            mint={d.solanaAddress}
+            symbol={d.symbol}
+            premiumPct={d.underlying ? d.premiumPct ?? null : null}
+            reference={d.underlying ? `${d.underlying.symbol} ${d.underlying.basis === "spot" ? "spot price" : "share price"}` : null}
           />
         )}
 
