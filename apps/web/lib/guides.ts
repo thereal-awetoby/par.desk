@@ -1,8 +1,10 @@
 // Guides shown on /research, and as cards at the foot of the markets page.
 
 import { THIN_VOLUME_USD, TIGHT_PCT, WIDE_PCT } from "./regime";
+import { TRADE_SIZES } from "./types";
 
 const THIN = `$${THIN_VOLUME_USD.toLocaleString("en-US")}`;
+const SIZES = TRADE_SIZES.map((s) => `$${s.toLocaleString("en-US")}`);
 
 export type Guide = {
   /** Anchor on /research, e.g. /research#what-an-xstock-is */
@@ -48,6 +50,17 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    slug: "cost-to-trade",
+    title: "How Par works out the cost to trade",
+    body: [
+      { label: "The quotes", text: `each tokenized asset's page asks Jupiter, which routes swaps across Solana exchanges, what ${SIZES.join(" and ")} of USDC buy, then what selling those same tokens straight back returns.` },
+      { label: "Round trip", text: "the share of the order lost between the two. It covers the spread, price impact and Jupiter's fee, and doesn't depend on any listed price, so a stale price can't skew it." },
+      { label: "Each way", text: "half the round trip, as the cost of a buy or a sell on its own. One side can cost more than the other, so it is an estimate." },
+      { label: "Against the share", text: "where the token has a share price, the page adds the cost to the gap for a buy and takes it off for a sale, to show where each one lands." },
+      { label: "Not counted", text: "Solana network fees, usually under a cent, and any price move between the quote and a trade. Quotes are kept for a minute." },
+    ],
+  },
+  {
     slug: "nights-and-weekends",
     title: "Nights and weekends",
     body: "Regular trading on US stock exchanges runs from 9:30 a.m. to 4:00 p.m. Eastern Time on weekdays. The tokens keep trading on-chain outside those hours, so their price moves on what traders expect at the next open.",
@@ -63,9 +76,9 @@ export const GUIDES: Guide[] = [
     title: "Risks to weigh",
     body: [
       { label: "Issuer and custody", text: "the token depends on the issuer holding the underlying asset." },
-      { label: "Liquidity", text: "in thin on-chain pools, large trades move the price." },
+      { label: "Liquidity", text: `in thin on-chain pools, large trades move the price. Each tokenized asset's page shows what ${SIZES.map((s) => `a ${s}`).join(" and ")} order cost.` },
       { label: "Access", text: "tokenized stocks are not offered in every country, including the United States." },
-      { label: "Data", text: "token prices come from CoinGecko and share prices from Finnhub, and both are cached for a few minutes at most." },
+      { label: "Data", text: "token prices come from CoinGecko, share prices from Finnhub and trading costs from Jupiter. Prices are cached for a few minutes at most, and quotes for a minute." },
     ],
   },
 ];

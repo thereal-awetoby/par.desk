@@ -104,6 +104,30 @@ export interface UnderlyingQuote {
   previousClose?: number | null;
 }
 
+/** Order sizes Par gets a trading cost for, in US dollars, smallest first. */
+export const TRADE_SIZES = [1000, 5000] as const;
+
+/** What buying a token with USDC and selling the same tokens straight back costs, from Jupiter quotes. */
+export interface TradeCost {
+  /** Order size, in USDC. */
+  usd: number;
+  /** USDC back from selling the tokens the order bought. */
+  back: number;
+  /** (usd − back) ÷ usd × 100. */
+  roundTripPct: number;
+  /** The cost of a buy or a sell on its own, taking the round trip as two equal halves. */
+  eachWayPct: number;
+  /** Jupiter's fee on the buy and on the sell, in basis points, when the quotes give it. */
+  feeBps: { buy: number | null; sell: number | null };
+  /** When the quotes were made, in ms since 1970. */
+  quotedAt: number;
+}
+
+/** What /api/trade-cost returns. `cost` is null when Jupiter can't route the swap. */
+export interface TradeCostResponse {
+  cost: TradeCost | null;
+}
+
 export interface AssetDetail extends Asset {
   description: string | null;
   website: string | null;
