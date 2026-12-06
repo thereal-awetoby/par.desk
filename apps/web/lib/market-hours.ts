@@ -1,14 +1,7 @@
 // US stock market regular hours (NYSE and Nasdaq): 9:30 AM to 4:00 PM New York time on
 // weekdays, minus exchange holidays, with a 1:00 PM close on a few days. Holidays and early
-// closes are from the NYSE calendar for 2026 and 2027; other years count weekdays only.
-
-const HOLIDAYS = new Set([
-  "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19",
-  "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
-  "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18",
-  "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
-]);
-const EARLY_CLOSES = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
+// closes are worked out from the NYSE's rules, so every year is covered. A closure the NYSE
+// announces at short notice, such as a national day of mourning, isn't known here.
 
 const ZONE = "America/New_York";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,13 +49,82 @@ function key({ y, m, d }: Day): string {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+/** Day of the week, 0 for Sunday. */
+function weekday({ y, m, d }: Day): number {
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** The nth given weekday of a month, or with n = -1 the last one. */
+function nthWeekday(y: number, m: number, wd: number, n: number): Day {
+  if (n > 0) return { y, m, d: 1 + ((wd - weekday({ y, m, d: 1 }) + 7) % 7) + (n - 1) * 7 };
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { y, m, d: last - ((weekday({ y, m, d: last }) - wd + 7) % 7) };
+}
+
+/** Easter Sunday in the Gregorian calendar (the anonymous Gregorian algorithm). */
+function easter(y: number): Day {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return { y, m: Math.floor(n / 31), d: (n % 31) + 1 };
+}
+
+/** A fixed-date holiday that falls on a weekend is taken on the Friday before or the Monday after. */
+function observed(day: Day): Day {
+  const wd = weekday(day);
+  return wd === 6 ? addDays(day, -1) : wd === 0 ? addDays(day, 1) : day;
+}
+
+export interface MarketCalendar {
+  /** Days the market is shut, as YYYY-MM-DD. */
+  holidays: Set<string>;
+  /** Days it closes at 1:00 PM New York time. */
+  earlyCloses: Set<string>;
+}
+
+const calendars = new Map<number, MarketCalendar>();
+
+/** A year's NYSE holidays and early closes, from the exchange's rules. */
+export function marketCalendar(y: number): MarketCalendar {
+  const held = calendars.get(y);
+  if (held) return held;
+  const thanksgiving = nthWeekday(y, 11, 4, 4);
+  const holidays = new Set(
+    [
+      // New Year's Day; when it's a Saturday the NYSE stays open the Friday before, the year's last day.
+      ...(weekday({ y, m: 1, d: 1 }) === 6 ? [] : [observed({ y, m: 1, d: 1 })]),
+      nthWeekday(y, 1, 1, 3), // Martin Luther King Jr. Day, third Monday of January
+      nthWeekday(y, 2, 1, 3), // Washington's Birthday, third Monday of February
+      addDays(easter(y), -2), // Good Friday
+      nthWeekday(y, 5, 1, -1), // Memorial Day, last Monday of May
+      ...(y >= 2022 ? [observed({ y, m: 6, d: 19 })] : []), // Juneteenth
+      observed({ y, m: 7, d: 4 }), // Independence Day
+      nthWeekday(y, 9, 1, 1), // Labor Day, first Monday of September
+      thanksgiving, // fourth Thursday of November
+      observed({ y, m: 12, d: 25 }), // Christmas Day
+    ].map(key),
+  );
+  // 1:00 PM closes: the day before Independence Day, the day after Thanksgiving and Christmas Eve,
+  // when each is a weekday the market is open.
+  const earlyCloses = new Set(
+    [{ y, m: 7, d: 3 }, addDays(thanksgiving, 1), { y, m: 12, d: 24 }]
+      .filter((day) => weekday(day) >= 1 && weekday(day) <= 5 && !holidays.has(key(day)))
+      .map(key),
+  );
+  const cal = { holidays, earlyCloses };
+  calendars.set(y, cal);
+  return cal;
+}
+
 function isTradingDay(day: Day): boolean {
-  const wd = new Date(Date.UTC(day.y, day.m - 1, day.d)).getUTCDay();
-  return wd !== 0 && wd !== 6 && !HOLIDAYS.has(key(day));
+  const wd = weekday(day);
+  return wd !== 0 && wd !== 6 && !marketCalendar(day.y).holidays.has(key(day));
 }
 
 function hoursOf(day: Day): { open: number; close: number } {
-  return { open: nyTime(day, 9, 30), close: nyTime(day, EARLY_CLOSES.has(key(day)) ? 13 : 16, 0) };
+  return { open: nyTime(day, 9, 30), close: nyTime(day, marketCalendar(day.y).earlyCloses.has(key(day)) ? 13 : 16, 0) };
 }
 
 /** Sessions of the trading days from `day` stepping by `dir`, the start day included. */
