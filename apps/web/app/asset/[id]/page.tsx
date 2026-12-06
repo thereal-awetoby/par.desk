@@ -10,6 +10,7 @@ import WatchButton from "@/components/WatchButton";
 import UnderlyingPanel from "@/components/UnderlyingPanel";
 import SameShareCard from "@/components/SameShareCard";
 import TradeCostCard from "@/components/TradeCostCard";
+import PriceConverter from "@/components/PriceConverter";
 import { USDC_MINT } from "@/lib/jupiter";
 import { getMarketExtras } from "@/lib/underlying";
 import { usd, compact, pct, num } from "@/lib/format";
@@ -66,6 +67,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   const solanaSub = d.solanaAddress ? "On Solana" : undefined;
   const compareHref = `/compare?ids=${encodeURIComponent([...new Set([d.id, "bitcoin", "solana", "sp500-xstock"])].join(","))}`;
   const description = stripHtml(d.description);
+  const tradeCostMint = d.world === "rwa" && d.solanaAddress && d.solanaAddress !== USDC_MINT ? d.solanaAddress : null;
 
   return (
     <>
@@ -109,6 +111,19 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
       </section>
 
       <div className="wrap asset-page page-body">
+        {/* An amount of the token in another currency, and the other way round */}
+        {d.prices.usd != null && (
+          <PriceConverter
+            id={d.id}
+            symbol={d.symbol}
+            name={d.name}
+            image={d.image}
+            prices={d.prices}
+            lastTraded={d.volume === 0}
+            costLink={tradeCostMint ? "#trade-cost-title" : null}
+          />
+        )}
+
         {/* Token vs underlying, for tokenized assets */}
         {d.world === "rwa" && (
           <UnderlyingPanel
@@ -128,10 +143,10 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         )}
 
         {/* What a trade costs on Solana, for tokenized assets */}
-        {d.world === "rwa" && d.solanaAddress && d.solanaAddress !== USDC_MINT && (
+        {tradeCostMint && (
           <TradeCostCard
-            key={d.solanaAddress}
-            mint={d.solanaAddress}
+            key={tradeCostMint}
+            mint={tradeCostMint}
             symbol={d.symbol}
             volume24h={d.volume}
             premiumPct={d.underlying ? d.premiumPct ?? null : null}

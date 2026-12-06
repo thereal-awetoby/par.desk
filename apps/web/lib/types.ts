@@ -138,6 +138,8 @@ export interface AssetDetail extends Asset {
   fdv: number | null;
   /** The token's mint address on Solana, if it has one. */
   solanaAddress: string | null;
+  /** The price in each currency CoinGecko quotes, keyed by its lowercase code: usd, eur, ngn, btc and so on. */
+  prices: Record<string, number>;
   /** Underlying real-world price, for tokenized assets. The asset page shows "—" until this is set. */
   underlying?: UnderlyingQuote | null;
   /** ((token price − underlying price) ÷ underlying price) × 100. */
