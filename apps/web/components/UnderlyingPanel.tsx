@@ -30,7 +30,9 @@ function meaning({
   session: MarketSession | null; volume24h: number | null; now: number;
 }): string {
   const worth = dollars(1000 / (1 + pct / 100));
-  const lead = `At ${fmtGap(pct)}, $1,000 of ${symbol} buys about ${worth} of ${ticker} at the ${ref}.`;
+  // Backpack tokens carry the share's own ticker, so "$1,000 of NVDA buys … of NVDA" needs the word token.
+  const token = symbol === ticker ? `the ${symbol} token` : symbol;
+  const lead = `At ${fmtGap(pct)}, $1,000 of ${token} buys about ${worth} of ${ticker} at the ${ref}.`;
   switch (regime) {
     case "tight":
       return `${lead} That’s within what trading costs on Solana, so the token is in line with the share.`;
@@ -101,7 +103,7 @@ export default function UnderlyingPanel({
   const missing =
     underlying ? null
     : ticker ? `The ${ticker} share price isn’t available right now, so there’s no premium to show.`
-    : `Par has no ${ref} for this token, so there’s no premium to show. Share prices cover xStocks and Ondo tokens.`;
+    : `Par has no ${ref} for this token, so there’s no premium to show. Share prices cover xStocks, Ondo and Backpack Securities tokens.`;
 
   // How the gap now compares with the gap at the last close.
   const trend =
