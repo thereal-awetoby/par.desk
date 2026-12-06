@@ -393,7 +393,8 @@ interface CgCoin {
   links: { homepage?: (string | null)[] } | null;
   platforms: Record<string, string | null> | null;
   market_data: {
-    current_price?: { usd?: number | null } | null;
+    /** Keyed by every currency CoinGecko quotes: usd, eur, ngn, btc and so on. */
+    current_price?: Record<string, number | null | undefined> | null;
     market_cap?: { usd?: number | null } | null;
     total_volume?: { usd?: number | null } | null;
     high_24h?: { usd?: number | null } | null;
@@ -483,6 +484,9 @@ export async function getAssetDetail(id: string): Promise<AssetDetail | null> {
       atlDate: md.atl_date?.usd ?? null,
       fdv: md.fully_diluted_valuation?.usd ?? null,
       solanaAddress: platformsMap.solana || null,
+      prices: Object.fromEntries(
+        Object.entries(md.current_price ?? {}).filter((e): e is [string, number] => typeof e[1] === "number" && e[1] > 0),
+      ),
     };
   });
 }
