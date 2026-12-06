@@ -26,6 +26,32 @@ export interface Asset {
   lastUpdated: string | null;
 }
 
+/** A tokenized asset next to the share it tracks, for the markets page. */
+export interface PremiumRow {
+  id: string;
+  name: string;
+  symbol: string;
+  image: string | null;
+  /** US ticker of the share, e.g. "NVDA". */
+  ticker: string;
+  /** Token price in USD. */
+  price: number;
+  /** Latest US share price in USD. */
+  share: number;
+  /** ((token price − share price) ÷ share price) × 100. */
+  premiumPct: number;
+  /** ISO time of the share price. */
+  asOf: string | null;
+}
+
+/** What /api/premiums returns. `available` is false when no Finnhub key is set. */
+export interface PremiumsResponse {
+  available: boolean;
+  /** How many of the largest tokens are compared with their share. */
+  limit: number;
+  items: PremiumRow[];
+}
+
 /** Price of the real-world asset a token tracks: a share, an ETF unit or a commodity. */
 export interface UnderlyingQuote {
   /** Ticker or code of the underlying, e.g. "NVDA", "SPY", "XAU". */

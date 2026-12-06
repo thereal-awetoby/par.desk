@@ -6,6 +6,7 @@ export default function Loading() {
       <BandSkeleton>
         <div className="highlights">
           {[0, 1, 2].map((i) => <Bar key={i} dark h={250} r={16} />)}
+          <Bar dark h={117} r={16} style={{ gridColumn: "1 / -1" }} />
         </div>
       </BandSkeleton>
       <section className="app-table">

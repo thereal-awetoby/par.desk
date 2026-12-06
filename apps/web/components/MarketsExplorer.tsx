@@ -1,22 +1,27 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { Asset, AssetKind } from "@/lib/types";
+import type { Asset, AssetKind, PremiumRow } from "@/lib/types";
 import { usd, compact } from "@/lib/format";
 import { toggleWatch, useWatchlist } from "@/lib/watchlist";
+import { fmtPremium, usePremiums, type Premiums } from "@/lib/premiums";
 import Sparkline from "./Sparkline";
 import AssetAvatar from "./AssetAvatar";
 
-type SortKey = "name" | "price" | "change24h" | "change7d" | "change30d" | "marketCap" | "volume";
+type SortKey = "name" | "price" | "premium" | "change24h" | "change7d" | "change30d" | "marketCap" | "volume";
+
+/** "rwa" is every tokenized asset; "all" adds crypto. */
+type Tab = AssetKind | "all" | "rwa";
 
 const PAGE_SIZE = 50;
 
-const KINDS: { key: AssetKind | "all"; label: string }[] = [
-  { key: "all", label: "All" },
+const KINDS: { key: Tab; label: string }[] = [
+  { key: "rwa", label: "Tokenized" },
   { key: "stock", label: "Stocks" },
   { key: "etf", label: "ETFs" },
   { key: "commodity", label: "Commodities" },
   { key: "crypto", label: "Crypto" },
+  { key: "all", label: "All" },
 ];
 
 const KIND_BADGE: Record<AssetKind, string> = { stock: "Stock", etf: "ETF", commodity: "Cmdty", crypto: "Crypto" };
@@ -25,6 +30,18 @@ function Delta({ v, suffix = "" }: { v: number | null | undefined; suffix?: stri
   if (v == null) return <span className="delta flat">—</span>;
   const up = v >= 0;
   return <span className={`delta ${up ? "up" : "down"}`} style={up ? { color: "#1e7a46" } : { color: "#b3402e" }}>{up ? "▲" : "▼"} {Math.abs(v).toFixed(2)}%{suffix}</span>;
+}
+
+/** A token's premium or discount to its share. Crypto rows have no share, so the cell stays empty. */
+function Premium({ a, row, state }: { a: Asset; row: PremiumRow | undefined; state: Premiums }) {
+  if (a.world !== "rwa") return null;
+  if (state.status === "loading") return <span className="skeleton prem-skel" aria-hidden="true" />;
+  if (!row) return <span className="delta flat">—</span>;
+  return (
+    <span className="prem" title={`Token ${usd(row.price)}, ${row.ticker} share ${usd(row.share)}`}>
+      {fmtPremium(row.premiumPct)}
+    </span>
+  );
 }
 
 function StarIcon() {
@@ -39,6 +56,7 @@ function sortVal(a: Asset, k: SortKey): number | string {
   switch (k) {
     case "name": return a.name.toLowerCase();
     case "price": return a.price ?? 0;
+    case "premium": return 0; // sorted separately, see `filtered`
     case "change24h": return a.change24h ?? -Infinity;
     case "change7d": return a.change7d ?? -Infinity;
     case "change30d": return a.change30d ?? -Infinity;
@@ -60,19 +78,19 @@ function pageList(current: number, pages: number): (number | null)[] {
 
 export default function MarketsExplorer({
   assets,
-  initialKind = "all",
+  initialKind = "rwa",
   initialQuery = "",
   focusSearch = false,
 }: {
   assets: Asset[];
   /** Tab to open on, from /app?kind=… */
-  initialKind?: AssetKind | "all";
+  initialKind?: Tab;
   /** Search text to start with, from the header search bar (/app?q=…). */
   initialQuery?: string;
   /** Focus the search box, from the header search bar with nothing typed (/app?focus=search). */
   focusSearch?: boolean;
 }) {
-  const [kind, setKind] = useState<AssetKind | "all">(initialKind);
+  const [kind, setKind] = useState<Tab>(initialKind);
   const [q, setQ] = useState(initialQuery);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "marketCap", dir: -1 });
   const [page, setPage] = useState(1);
@@ -80,14 +98,17 @@ export default function MarketsExplorer({
   const topRef = useRef<HTMLDivElement>(null);
   const watched = useWatchlist();
   const watchedSet = useMemo(() => new Set(watched ?? []), [watched]);
+  const premiums = usePremiums();
+  const premiumById = premiums.status === "ready" ? premiums.byId : null;
 
   useEffect(() => {
     if (focusSearch) searchRef.current?.focus();
   }, [focusSearch]);
 
-  // A new search from the header while already on this page.
+  // A new search from the header while already on this page. It searches everything.
   useEffect(() => {
     setQ(initialQuery);
+    if (initialQuery) setKind("all");
   }, [initialQuery]);
 
   // A new filter or sort starts again from the first page.
@@ -98,18 +119,28 @@ export default function MarketsExplorer({
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
     let list = assets;
-    if (kind !== "all") list = list.filter((a) => a.kind === kind);
+    if (kind === "rwa") list = list.filter((a) => a.world === "rwa");
+    else if (kind !== "all") list = list.filter((a) => a.kind === kind);
     if (query) list = list.filter((a) => a.name.toLowerCase().includes(query) || a.symbol.toLowerCase().includes(query) || a.id.includes(query));
     return [...list].sort((a, b) => {
+      if (sort.key === "premium") {
+        // Rows without a premium go last in either direction.
+        const pa = premiumById?.get(a.id)?.premiumPct, pb = premiumById?.get(b.id)?.premiumPct;
+        if (pa == null || pb == null) return (pa == null ? 1 : 0) - (pb == null ? 1 : 0);
+        return (pa - pb) * sort.dir;
+      }
       const va = sortVal(a, sort.key), vb = sortVal(b, sort.key);
       if (typeof va === "string" && typeof vb === "string") return va.localeCompare(vb) * sort.dir;
       return ((va as number) - (vb as number)) * sort.dir;
     });
-  }, [assets, kind, q, sort]);
+  }, [assets, kind, q, sort, premiumById]);
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: assets.length };
-    for (const a of assets) c[a.kind] = (c[a.kind] ?? 0) + 1;
+    const c: Record<string, number> = { all: assets.length, rwa: 0 };
+    for (const a of assets) {
+      c[a.kind] = (c[a.kind] ?? 0) + 1;
+      if (a.world === "rwa") c.rwa += 1;
+    }
     return c;
   }, [assets]);
 
@@ -117,6 +148,8 @@ export default function MarketsExplorer({
   const current = Math.min(page, pages);
   const from = (current - 1) * PAGE_SIZE;
   const rows = filtered.slice(from, from + PAGE_SIZE);
+  // Only tokenized rows have a premium, so a page of crypto alone leaves the column out.
+  const showPremium = premiums.status !== "off" && rows.some((a) => a.world === "rwa");
 
   function goTo(p: number) {
     setPage(p);
@@ -129,8 +162,8 @@ export default function MarketsExplorer({
   }
   const arrow = (key: SortKey) => (sort.key === key ? (sort.dir === 1 ? " ↑" : " ↓") : "");
 
-  const th = (key: SortKey | null, label: string, cls = "") => (
-    <th className={cls} aria-sort={key && sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+  const th = (key: SortKey | null, label: string, cls = "", title?: string) => (
+    <th className={cls} title={title} aria-sort={key && sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
       {key ? (
         <button type="button" onClick={() => toggleSort(key)} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", cursor: "pointer" }}>
           {label}{arrow(key)}
@@ -172,6 +205,7 @@ export default function MarketsExplorer({
                   {th("name", "Asset")}
                   <th className="hide-mobile">Type</th>
                   {th("price", "Price", "num")}
+                  {showPremium && th("premium", "Premium", "num hide-mobile", "Token price against the latest US price of the share it tracks")}
                   {th("change24h", "24h", "num hide-mobile")}
                   {th("change7d", "7d", "num hide-mobile")}
                   {th("change30d", "30d", "num hide-mobile")}
@@ -213,13 +247,16 @@ export default function MarketsExplorer({
                         {/* on phones the 24h column is hidden and the change sits under the price */}
                         <div className="show-mobile" style={{ marginTop: 2 }}><Delta v={a.change24h} /></div>
                       </td>
+                      {showPremium && (
+                        <td className="num hide-mobile"><Premium a={a} row={premiumById?.get(a.id)} state={premiums} /></td>
+                      )}
                       <td className="num hide-mobile"><Delta v={a.change24h} /></td>
                       <td className="num hide-mobile"><Delta v={a.change7d} /></td>
                       <td className="num hide-mobile"><Delta v={a.change30d} /></td>
                       <td className="num hide-mobile">{compact(a.marketCap)}</td>
                       <td className="num hide-mobile">{compact(a.volume)}</td>
                       <td className="num hide-mobile">
-                        <Sparkline values={a.spark} width={110} height={30} up={(a.change7d ?? 0) >= 0} />
+                        <Sparkline values={a.spark} width={100} height={30} up={(a.change7d ?? 0) >= 0} />
                       </td>
                     </tr>
                   );
@@ -248,7 +285,12 @@ export default function MarketsExplorer({
                 </button>
               </nav>
             )}
-            <span className="table-note">Prices in USD</span>
+            <span className="table-note">
+              Prices in USD.
+              {showPremium && premiums.status === "ready" && (
+                <span className="hide-mobile"> Premium compares each of the {premiums.limit} largest tokens with its US share price.</span>
+              )}
+            </span>
           </div>
         </div>
       )}
