@@ -48,7 +48,7 @@ function meaning({
       if (because === "thin") {
         // With no trades at all, "$1,000 buys …" would describe a price nobody can trade at.
         return volume24h === 0
-          ? `The token didn’t trade in the last 24 hours, so the ${fmtGap(pct)} gap compares its last trade with the ${ref}, not a price you could buy or sell at now.`
+          ? `The token didn’t trade in the last 24 hours, so this gap uses its listed price, not a price you could buy or sell it at.`
           : `${lead} The token traded ${volume24h != null ? `$${compact(volume24h)}` : "very little"} in the last 24 hours, so its price may not be one you could buy or sell at.`;
       }
       return session

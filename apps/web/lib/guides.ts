@@ -45,7 +45,7 @@ export const GUIDES: Guide[] = [
       { label: "Tight", text: `the gap is under ${TIGHT_PCT}%, about what fees and the spread cost on a Solana exchange, so the token is in line with the share.` },
       { label: "Mild premium or discount", text: `${TIGHT_PCT}% to ${WIDE_PCT}% while the US market is open and the token trades at least ${THIN} a day.` },
       { label: "Wide premium or discount", text: `${WIDE_PCT}% or more, on the same terms.` },
-      { label: "Dislocated", text: `${TIGHT_PCT}% or more while the US market is closed, or on a token that traded less than ${THIN} in the last 24 hours. One of the two prices is stale, so the gap can't be traded away until both trade again.` },
+      { label: "Dislocated", text: `${TIGHT_PCT}% or more while the US market is closed, or on a token that traded less than ${THIN} in the last 24 hours, and any gap at all on a token with no trades. One of the two prices is stale, so the gap can't be traded away until both trade again.` },
       { label: "While the market is closed", text: "the share price is the last close, so the gap shows how far the token has moved since. Each asset page shows the gap at that close and how far the token usually moves overnight and over a weekend." },
     ],
   },
