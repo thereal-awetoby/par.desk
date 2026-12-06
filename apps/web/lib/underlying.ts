@@ -22,20 +22,10 @@ export const PREMIUM_LIMIT = 40;
  *  (for example a split the token hasn't applied yet), so no premium is shown. */
 const MAX_GAP_PCT = 50;
 
-/**
- * Tokens that are the listed share itself, issued on-chain by the company through Securitize, by
- * CoinGecko id. Their names don't say which share they are, so they're listed here. Only wallets
- * approved on Securitize's platform can hold them, so they rarely trade on-chain.
- */
-const SHARE_ITSELF: Record<string, string> = {
-  "securitize-corp": "SECZ",
-  "currenc-group-inc": "CURR",
-};
-
-/** A known share-itself token or one with no recent trades may have a stale price rather
- *  than a unit mismatch, so its full gap is shown. */
-function maxGap(a: { id: string; volume: number | null }): number {
-  return a.id in SHARE_ITSELF || a.volume === 0 ? Infinity : MAX_GAP_PCT;
+/** The widest gap shown for a token. A token that didn't trade in the last 24 hours has a stale
+ *  price, which explains a wide gap better than a unit mismatch does, so its gap is always shown. */
+function maxGap(a: { volume: number | null }): number {
+  return a.volume === 0 ? Infinity : MAX_GAP_PCT;
 }
 
 function gapPct(tokenPrice: number, sharePrice: number): number {
@@ -55,13 +45,11 @@ async function finnhubTurn(): Promise<void> {
 /**
  * US ticker of the stock or fund a token tracks, read from how the largest issuers on Solana name
  * their tokens: xStocks ("NVIDIA xStock", NVDAx), Ondo ("NVIDIA (Ondo Tokenized Stock)", NVDAon) and
- * Backpack Securities ("Nvidia (Backpack Securities)", NVDA, the share's own ticker), plus the
- * tokens in SHARE_ITSELF by CoinGecko id.
+ * Backpack Securities ("Nvidia (Backpack Securities)", NVDA, the share's own ticker).
  * Other tokens get null here; tickerOf asks CoinGecko about them.
  */
-export function trackedTicker(name: string, symbol: string, id?: string): string | null {
+export function trackedTicker(name: string, symbol: string): string | null {
   const s = symbol.trim();
-  if (id && SHARE_ITSELF[id] === s.toUpperCase()) return SHARE_ITSELF[id];
   if (/\bxstock$/i.test(name.trim()) && /^[a-z0-9.]+x$/i.test(s)) return s.slice(0, -1).toUpperCase();
   if (/\(ondo tokenized\b/i.test(name) && /^[a-z0-9.]+on$/i.test(s)) return s.slice(0, -2).toUpperCase();
   if (/\bbackpack securities\b/i.test(name) && /^[a-z][a-z0-9.]{0,6}$/i.test(s)) return s.toUpperCase();
@@ -73,7 +61,7 @@ export function trackedTicker(name: string, symbol: string, id?: string): string
  *  price is shown rather than a wrong one. */
 export async function tickerOf(a: { id: string; name: string; symbol: string; world: Asset["world"] }): Promise<string | null> {
   if (a.world !== "rwa") return null;
-  return trackedTicker(a.name, a.symbol, a.id) ?? (await getRwaTicker(a));
+  return trackedTicker(a.name, a.symbol) ?? (await getRwaTicker(a));
 }
 
 interface FinnhubQuote {
