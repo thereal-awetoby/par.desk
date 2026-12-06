@@ -1,6 +1,8 @@
 import { cached } from "./cache";
-import { getSolanaTokenStats } from "./coingecko";
-import type { Asset, AssetDetail, PremiumRow, UnderlyingQuote } from "./types";
+import { getAssets, getPriceHistory, getSolanaAddress, getSolanaTokenStats } from "./coingecko";
+import { closedStretches, usMarketSession, type MarketSession } from "./market-hours";
+import { gapLabel } from "./regime";
+import type { Asset, AssetDetail, AssetKind, ChartPoint, ClosedDrift, PremiumRow, SameShareToken, UnderlyingQuote } from "./types";
 
 // FINNHUB_API_KEY is optional (a free key from finnhub.io works). Without it no share price or
 // premium is shown; liquidity and holders still load.
@@ -51,10 +53,18 @@ interface FinnhubQuote {
   c?: number;
   /** Time of the price, in Unix seconds */
   t?: number;
+  /** Close of the previous session */
+  pc?: number;
+}
+
+interface ShareQuote {
+  price: number;
+  asOf: string | null;
+  previousClose: number | null;
 }
 
 /** Latest US market price of a stock or fund from Finnhub, kept for two minutes. Null for unknown tickers. */
-async function getSharePrice(ticker: string): Promise<{ price: number; asOf: string | null } | null> {
+async function getSharePrice(ticker: string): Promise<ShareQuote | null> {
   const key = FINNHUB_KEY;
   if (!key) return null;
   return cached(`quote:${ticker}`, 2 * 60 * 1000, async () => {
@@ -68,20 +78,124 @@ async function getSharePrice(ticker: string): Promise<{ price: number; asOf: str
     const q = (await res.json()) as FinnhubQuote;
     // Unknown tickers come back with every field set to 0.
     if (typeof q.c !== "number" || !(q.c > 0)) return null;
-    return { price: q.c, asOf: typeof q.t === "number" && q.t > 0 ? new Date(q.t * 1000).toISOString() : null };
+    return {
+      price: q.c,
+      asOf: typeof q.t === "number" && q.t > 0 ? new Date(q.t * 1000).toISOString() : null,
+      previousClose: typeof q.pc === "number" && q.pc > 0 ? q.pc : null,
+    };
   });
 }
 
-/** Share price and premium for tokenized assets, and Solana liquidity and holders for any token
- *  with a Solana address. Whatever can't be loaded stays null. */
-export async function getMarketExtras(
-  d: AssetDetail,
-): Promise<Pick<AssetDetail, "underlying" | "premiumPct" | "liquidityUsd" | "holders">> {
+const HOUR_MS = 60 * 60 * 1000;
+
+/** The price at a moment from an hourly series: the nearest point within 40 minutes, or null. */
+function priceAt(points: ChartPoint[], t: number): number | null {
+  let lo = 0, hi = points.length - 1;
+  if (hi < 0) return null;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].t < t) lo = mid + 1;
+    else hi = mid;
+  }
+  const near = [points[lo], points[lo - 1]].filter(Boolean).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+  return near && Math.abs(near.t - t) <= 40 * 60 * 1000 && near.v > 0 ? near.v : null;
+}
+
+function median(xs: number[]): number {
+  const v = [...xs].sort((a, b) => a - b);
+  const mid = v.length >> 1;
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+/** How far the token moved each time the market was shut, from the close to the next open:
+ *  the median over weeknights and over weekends and holidays. Needs three nights or two
+ *  weekends to say anything. */
+export function closedDrift(points: ChartPoint[], now: number = Date.now()): ClosedDrift | null {
+  if (points.length < 48) return null;
+  const from = points[0].t;
+  const to = Math.min(points[points.length - 1].t, now);
+  const nights: number[] = [];
+  const weekends: number[] = [];
+  for (const { close, open } of closedStretches(from, to)) {
+    const a = priceAt(points, close);
+    const b = priceAt(points, open);
+    if (a == null || b == null) continue;
+    // A weeknight is 17.5 hours; anything longer spans a weekend or a holiday.
+    (open - close < 20 * HOUR_MS ? nights : weekends).push(Math.abs(b / a - 1) * 100);
+  }
+  const overnightPct = nights.length >= 3 ? median(nights) : null;
+  const weekendPct = weekends.length >= 2 ? median(weekends) : null;
+  if (overnightPct == null && weekendPct == null) return null;
+  return { overnightPct, weekendPct, days: Math.round((to - from) / (24 * HOUR_MS)) };
+}
+
+/** The token's gap to the share at the last close. With the market shut, Finnhub's price is that
+ *  close, so the token is read at the time of the share price; while it's open, the previous
+ *  session's close stands in. */
+function gapAtLastClose(points: ChartPoint[], share: ShareQuote, session: MarketSession): number | null {
+  const at = session.open ? session.lastClose : share.asOf ? Date.parse(share.asOf) : session.lastClose;
+  const shareThen = session.open ? share.previousClose : share.price;
+  const tokenThen = priceAt(points, at);
+  if (tokenThen == null || shareThen == null) return null;
+  const gap = gapPct(tokenThen, shareThen);
+  return Math.abs(gap) <= MAX_GAP_PCT ? gap : null;
+}
+
+/** "xStocks" or "Ondo", from the names trackedTicker reads. */
+function issuerOf(name: string): string | null {
+  if (/\bxstock\b/i.test(name)) return "xStocks";
+  if (/\bondo\b/i.test(name)) return "Ondo";
+  return null;
+}
+
+const TOKENIZED: AssetKind[] = ["stock", "etf", "commodity"];
+
+/** Every listed token on the same share, largest first, with its gap and Solana liquidity.
+ *  Empty when the asset is the only one. */
+async function sameShareTokens(d: AssetDetail, ticker: string, share: ShareQuote | null, session: MarketSession): Promise<SameShareToken[]> {
+  const lists = await Promise.all(TOKENIZED.map((k) => getAssets(k).catch(() => [] as Asset[])));
+  const listed = lists.flat().filter((a) => a.id !== d.id && trackedTicker(a.name, a.symbol) === ticker);
+  if (listed.length === 0) return [];
+  const all: Asset[] = [d, ...listed].sort((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0)).slice(0, 5);
+  return Promise.all(
+    all.map(async (a) => {
+      const address = a.id === d.id ? d.solanaAddress : await getSolanaAddress(a.id);
+      const stats = address ? await getSolanaTokenStats(address).catch(() => null) : null;
+      const gap = share && a.price != null ? gapPct(a.price, share.price) : null;
+      const premiumPct = gap != null && Math.abs(gap) <= MAX_GAP_PCT ? gap : null;
+      return {
+        id: a.id,
+        name: a.name,
+        symbol: a.symbol,
+        image: a.image,
+        issuer: issuerOf(a.name),
+        price: a.price,
+        premiumPct,
+        regime: premiumPct == null ? null : gapLabel(premiumPct, { marketOpen: session.open, volume24h: a.volume }).regime,
+        volume: a.volume,
+        liquidityUsd: stats?.liquidityUsd ?? null,
+      };
+    }),
+  );
+}
+
+type Extras = Pick<
+  AssetDetail,
+  "underlying" | "premiumPct" | "liquidityUsd" | "holders" | "ticker" | "regime" | "because" | "session" | "gapAtClose" | "drift" | "sameShare"
+>;
+
+/** Share price, premium and its label, the market session, the gap at the last close, how far the
+ *  token moves while the market is shut and other tokens on the same share, for tokenized assets;
+ *  Solana liquidity and holders for any token with a Solana address. Whatever can't be loaded stays null. */
+export async function getMarketExtras(d: AssetDetail): Promise<Extras> {
   const ticker = d.world === "rwa" ? trackedTicker(d.name, d.symbol) : null;
-  const [share, onchain] = await Promise.all([
+  const session = usMarketSession();
+  const [share, onchain, history] = await Promise.all([
     ticker ? getSharePrice(ticker).catch(() => null) : null,
     d.solanaAddress ? getSolanaTokenStats(d.solanaAddress).catch(() => null) : null,
+    ticker ? getPriceHistory(d.id, 30).catch(() => null) : null,
   ]);
+  const sameShare = ticker ? await sameShareTokens(d, ticker, share, session).catch(() => []) : [];
 
   let underlying: UnderlyingQuote | null = null;
   let premiumPct: number | null = null;
@@ -89,29 +203,48 @@ export async function getMarketExtras(
     const gap = d.price != null ? gapPct(d.price, share.price) : null;
     // Too wide a gap means a unit mismatch (see MAX_GAP_PCT), so neither number is shown.
     if (gap == null || Math.abs(gap) <= MAX_GAP_PCT) {
-      underlying = { symbol: ticker, label: "US market, via Finnhub", price: share.price, basis: "share", asOf: share.asOf };
+      underlying = {
+        symbol: ticker,
+        label: "US market, via Finnhub",
+        price: share.price,
+        basis: "share",
+        asOf: share.asOf,
+        previousClose: share.previousClose,
+      };
       premiumPct = gap;
     }
   }
+  const label = premiumPct != null ? gapLabel(premiumPct, { marketOpen: session.open, volume24h: d.volume }) : null;
 
   return {
     underlying,
     premiumPct,
     liquidityUsd: onchain?.liquidityUsd ?? null,
     holders: onchain?.holders ?? null,
+    ticker,
+    regime: label?.regime ?? null,
+    because: label?.because ?? null,
+    session: ticker ? session : null,
+    gapAtClose: underlying && share && history ? gapAtLastClose(history, share, session) : null,
+    drift: history ? closedDrift(history) : null,
+    sameShare,
   };
 }
 
-/** The largest tokenized assets (see PREMIUM_LIMIT) next to the share each tracks. Tokens without
- *  a known ticker, or whose share price didn't load, are left out. */
-export async function getPremiums(assets: Asset[]): Promise<PremiumRow[]> {
+/** How many named tokens one request can price, for the watchlist. */
+export const PREMIUM_IDS_LIMIT = 20;
+
+/** Tokenized assets next to the share each tracks: the largest ones (see PREMIUM_LIMIT), or the
+ *  ones named in `ids`. Tokens without a known ticker, or whose share price didn't load, are left out. */
+export async function getPremiums(assets: Asset[], { ids, session = usMarketSession() }: { ids?: string[]; session?: MarketSession } = {}): Promise<PremiumRow[]> {
   if (!FINNHUB_KEY) return [];
+  const wanted = ids ? new Set(ids.slice(0, PREMIUM_IDS_LIMIT)) : null;
   const picks = assets
-    .filter((a) => a.world === "rwa" && a.price != null && a.price > 0)
+    .filter((a) => a.world === "rwa" && a.price != null && a.price > 0 && (!wanted || wanted.has(a.id)))
     .map((a) => ({ a, ticker: trackedTicker(a.name, a.symbol) }))
     .filter((x): x is { a: Asset; ticker: string } => x.ticker !== null)
     .sort((x, y) => (y.a.marketCap ?? 0) - (x.a.marketCap ?? 0))
-    .slice(0, PREMIUM_LIMIT);
+    .slice(0, wanted ? PREMIUM_IDS_LIMIT : PREMIUM_LIMIT);
   const quotes = await Promise.all(picks.map((x) => getSharePrice(x.ticker).catch(() => null)));
   const rows: PremiumRow[] = [];
   picks.forEach(({ a, ticker }, i) => {
@@ -120,7 +253,11 @@ export async function getPremiums(assets: Asset[]): Promise<PremiumRow[]> {
     if (!q) return;
     const premiumPct = gapPct(price, q.price);
     if (Math.abs(premiumPct) > MAX_GAP_PCT) return;
-    rows.push({ id: a.id, name: a.name, symbol: a.symbol, image: a.image, ticker, price, share: q.price, premiumPct, asOf: q.asOf });
+    const { regime, because } = gapLabel(premiumPct, { marketOpen: session.open, volume24h: a.volume });
+    rows.push({
+      id: a.id, name: a.name, symbol: a.symbol, image: a.image, ticker, price, share: q.price, premiumPct, asOf: q.asOf,
+      volume: a.volume, regime, because,
+    });
   });
   return rows;
 }

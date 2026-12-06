@@ -4,9 +4,13 @@ import Link from "next/link";
 import type { Asset, AssetKind, PremiumRow } from "@/lib/types";
 import { usd, compact } from "@/lib/format";
 import { toggleWatch, useWatchlist } from "@/lib/watchlist";
-import { fmtPremium, usePremiums, type Premiums } from "@/lib/premiums";
+import { usePremiums, type Premiums } from "@/lib/premiums";
+import { fmtGap, gapFilterOf, REGIME_LABEL, TIGHT_PCT, WIDE_PCT, type GapFilter } from "@/lib/regime";
+import { nyClock, nyDayName } from "@/lib/market-hours";
+import type { MarketSession } from "@/lib/types";
 import Sparkline from "./Sparkline";
 import AssetAvatar from "./AssetAvatar";
+import GapDot from "./GapDot";
 
 type SortKey = "name" | "price" | "premium" | "change24h" | "change7d" | "change30d" | "marketCap" | "volume";
 
@@ -32,15 +36,40 @@ function Delta({ v, suffix = "" }: { v: number | null | undefined; suffix?: stri
   return <span className={`delta ${up ? "up" : "down"}`} style={up ? { color: "#1e7a46" } : { color: "#b3402e" }}>{up ? "▲" : "▼"} {Math.abs(v).toFixed(2)}%{suffix}</span>;
 }
 
-/** A token's premium or discount to its share. Crypto rows have no share, so the cell stays empty. */
+/** A token's premium or discount to its share, with its label as a dot. Crypto rows have no
+ *  share, so the cell stays empty. */
 function Premium({ a, row, state }: { a: Asset; row: PremiumRow | undefined; state: Premiums }) {
   if (a.world !== "rwa") return null;
   if (state.status === "loading") return <span className="skeleton prem-skel" aria-hidden="true" />;
   if (!row) return <span className="delta flat">—</span>;
   return (
-    <span className="prem" title={`Token ${usd(row.price)}, ${row.ticker} share ${usd(row.share)}`}>
-      {fmtPremium(row.premiumPct)}
+    <span className="prem" title={`${REGIME_LABEL[row.regime]}: token ${usd(row.price)}, ${row.ticker} share ${usd(row.share)}`}>
+      <GapDot regime={row.regime} />
+      <span className="sr-only">{REGIME_LABEL[row.regime]}, </span>
+      {fmtGap(row.premiumPct)}
     </span>
+  );
+}
+
+const GAP_FILTERS: { key: GapFilter | "all"; label: string }[] = [
+  { key: "all", label: "Any gap" },
+  { key: "tight", label: "Tight" },
+  { key: "premium", label: "Premium" },
+  { key: "discount", label: "Discount" },
+  { key: "dislocated", label: "Dislocated" },
+];
+
+/** One line on where the US market is, since every gap is read against it. */
+function SessionNote({ session }: { session: MarketSession }) {
+  const now = Date.now();
+  if (session.open && session.closesAt) {
+    return <p className="gap-session">US market open until {nyClock(session.closesAt)}. Gaps compare each token with the live share price.</p>;
+  }
+  return (
+    <p className="gap-session">
+      US market closed until {nyDayName(session.nextOpen, now)} {nyClock(session.nextOpen)}. Gaps compare each token with{" "}
+      {nyDayName(session.lastClose, now) === "today" ? "today’s" : `${nyDayName(session.lastClose, now)}’s`} close.
+    </p>
   );
 }
 
@@ -94,6 +123,7 @@ export default function MarketsExplorer({
   const [q, setQ] = useState(initialQuery);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "marketCap", dir: -1 });
   const [page, setPage] = useState(1);
+  const [gap, setGap] = useState<GapFilter | "all">("all");
   const searchRef = useRef<HTMLInputElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const watched = useWatchlist();
@@ -114,14 +144,49 @@ export default function MarketsExplorer({
   // A new filter or sort starts again from the first page.
   useEffect(() => {
     setPage(1);
-  }, [kind, q, sort]);
+  }, [kind, q, sort, gap]);
 
-  const filtered = useMemo(() => {
+  // Crypto has no gaps to filter by.
+  const gapOn = kind !== "crypto" && premiumById !== null;
+  const gapNow = gapOn ? gap : "all";
+
+  // Assets of the tab that match the search, before the gap filter.
+  const matched = useMemo(() => {
     const query = q.trim().toLowerCase();
     let list = assets;
     if (kind === "rwa") list = list.filter((a) => a.world === "rwa");
     else if (kind !== "all") list = list.filter((a) => a.kind === kind);
     if (query) list = list.filter((a) => a.name.toLowerCase().includes(query) || a.symbol.toLowerCase().includes(query) || a.id.includes(query));
+    return list;
+  }, [assets, kind, q]);
+
+  const gapCounts = useMemo(() => {
+    const c: Record<GapFilter | "all", number> = { all: 0, tight: 0, premium: 0, discount: 0, dislocated: 0 };
+    if (!premiumById) return c;
+    for (const a of matched) {
+      const row = premiumById.get(a.id);
+      if (!row) continue;
+      c.all += 1;
+      c[gapFilterOf(row.regime)] += 1;
+    }
+    return c;
+  }, [matched, premiumById]);
+
+  function chooseGap(g: GapFilter | "all") {
+    setGap(g);
+    // The premium and discount filters read best with the widest gap first.
+    if (g === "premium") setSort({ key: "premium", dir: -1 });
+    if (g === "discount") setSort({ key: "premium", dir: 1 });
+  }
+
+  const filtered = useMemo(() => {
+    let list = matched;
+    if (gapNow !== "all" && premiumById) {
+      list = list.filter((a) => {
+        const row = premiumById.get(a.id);
+        return row != null && gapFilterOf(row.regime) === gapNow;
+      });
+    }
     return [...list].sort((a, b) => {
       if (sort.key === "premium") {
         // Rows without a premium go last in either direction.
@@ -133,7 +198,7 @@ export default function MarketsExplorer({
       if (typeof va === "string" && typeof vb === "string") return va.localeCompare(vb) * sort.dir;
       return ((va as number) - (vb as number)) * sort.dir;
     });
-  }, [assets, kind, q, sort, premiumById]);
+  }, [matched, sort, premiumById, gapNow]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: assets.length, rwa: 0 };
@@ -190,11 +255,40 @@ export default function MarketsExplorer({
         </div>
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="empty">
-          <h3>No assets match</h3>
-          <p>Try a different search or asset type.</p>
+      {gapOn && gapCounts.all > 0 && premiums.status === "ready" && (
+        <div className="gap-bar">
+          <div className="chips" role="group" aria-label="Filter by gap to the share">
+            {GAP_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={gapNow === f.key ? "chip on" : "chip"}
+                aria-pressed={gapNow === f.key}
+                disabled={gapCounts[f.key] === 0 && gapNow !== f.key}
+                onClick={() => chooseGap(f.key)}
+              >
+                {f.label}
+                <span className="count">{gapCounts[f.key]}</span>
+              </button>
+            ))}
+          </div>
+          <SessionNote session={premiums.session} />
         </div>
+      )}
+
+      {filtered.length === 0 ? (
+        gapNow !== "all" ? (
+          <div className="empty">
+            <h3>No tokens with this gap right now</h3>
+            <p>Gaps move with the market. Try another filter.</p>
+            <button type="button" className="btn btn-ink" onClick={() => chooseGap("all")}>Show every gap</button>
+          </div>
+        ) : (
+          <div className="empty">
+            <h3>No assets match</h3>
+            <p>Try a different search or asset type.</p>
+          </div>
+        )
       ) : (
         <div className="card" style={{ overflow: "hidden", padding: 0 }}>
           <div className="table-wrap">
@@ -244,8 +338,15 @@ export default function MarketsExplorer({
                       <td className="hide-mobile"><span className={`badge${a.world === "rwa" ? " ink" : ""}`}>{KIND_BADGE[a.kind]}</span></td>
                       <td className="num">
                         {usd(a.price)}
-                        {/* on phones the 24h column is hidden and the change sits under the price */}
-                        <div className="show-mobile" style={{ marginTop: 2 }}><Delta v={a.change24h} /></div>
+                        {/* On phones the other columns are hidden, so the line under the price shows the
+                            gap while gaps are being filtered or sorted, and the 24h change otherwise. */}
+                        <div className="show-mobile" style={{ marginTop: 2 }}>
+                          {(gapNow !== "all" || sort.key === "premium") && a.world === "rwa" ? (
+                            <Premium a={a} row={premiumById?.get(a.id)} state={premiums} />
+                          ) : (
+                            <Delta v={a.change24h} />
+                          )}
+                        </div>
                       </td>
                       {showPremium && (
                         <td className="num hide-mobile"><Premium a={a} row={premiumById?.get(a.id)} state={premiums} /></td>
@@ -292,6 +393,15 @@ export default function MarketsExplorer({
               )}
             </span>
           </div>
+          {showPremium && premiums.status === "ready" && (
+            <div className="gap-legend" aria-label="What the dots mean">
+              <span><GapDot regime="tight" /> Tight, under {TIGHT_PCT}%</span>
+              <span><GapDot regime="mild-premium" /> Mild, {TIGHT_PCT}% to {WIDE_PCT}%</span>
+              <span><GapDot regime="wide-premium" /> Wide, {WIDE_PCT}% or more</span>
+              <span><GapDot regime="dislocated" /> Dislocated: the market is closed or the token barely trades</span>
+              <Link href="/research#gap-labels">How gaps are labeled</Link>
+            </div>
+          )}
         </div>
       )}
     </div>

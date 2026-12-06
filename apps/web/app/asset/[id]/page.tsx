@@ -8,6 +8,7 @@ import Sparkline from "@/components/Sparkline";
 import BackButton from "@/components/BackButton";
 import WatchButton from "@/components/WatchButton";
 import UnderlyingPanel from "@/components/UnderlyingPanel";
+import SameShareCard from "@/components/SameShareCard";
 import { getMarketExtras } from "@/lib/underlying";
 import { usd, compact, pct, num } from "@/lib/format";
 
@@ -107,10 +108,20 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             kind={d.kind}
             symbol={d.symbol}
             tokenPrice={d.price}
+            volume24h={d.volume}
+            ticker={d.ticker ?? null}
             underlying={d.underlying ?? null}
             premiumPct={d.premiumPct ?? null}
+            regime={d.regime ?? null}
+            because={d.because ?? null}
+            session={d.session ?? null}
+            gapAtClose={d.gapAtClose ?? null}
+            drift={d.drift ?? null}
           />
         )}
+
+        {/* Other tokens on the same share */}
+        {d.ticker && d.sameShare && <SameShareCard ticker={d.ticker} currentId={d.id} tokens={d.sameShare} />}
 
         {/* Chart + stats */}
         <div className="detail-grid">

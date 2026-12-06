@@ -194,15 +194,24 @@ interface CgListCoin {
   platforms?: Record<string, string | null> | null;
 }
 
-/** Coin id → network names (Solana first) for every coin with a Solana address.
+/** Coin id → its Solana mint address and network names (Solana first), for every coin on Solana.
  *  The full coin list is one large response, so it is kept for a day. */
-function getSolanaCoins(): Promise<Map<string, string[]>> {
+function getSolanaCoins(): Promise<Map<string, { address: string; chains: string[] }>> {
   return cached("coins:solana", 24 * 60 * 60 * 1000, async () => {
     const list = await cgGet<CgListCoin[]>("/coins/list", { include_platform: "true" }, { timeoutMs: 30_000 });
-    const out = new Map<string, string[]>();
-    for (const c of list) if (c?.id && c.platforms?.solana) out.set(c.id, chainNames(c.platforms));
+    const out = new Map<string, { address: string; chains: string[] }>();
+    for (const c of list) {
+      const address = c?.platforms?.solana;
+      if (c?.id && address) out.set(c.id, { address, chains: chainNames(c.platforms) });
+    }
     return out;
   });
+}
+
+/** A coin's Solana mint address, or null if it has none or the coin list didn't load. */
+export async function getSolanaAddress(id: string): Promise<string | null> {
+  const coins = await getSolanaCoins().catch(() => null);
+  return coins?.get(id)?.address ?? null;
 }
 
 /** A tokenized category: `assets` holds the coins with a Solana address, the ones Par lists, and
@@ -227,7 +236,7 @@ function getCategory(kind: AssetKind): Promise<{ assets: Asset[]; ids: Set<strin
     ]);
     const rows = data.filter((m) => m && m.id);
     return {
-      assets: rows.filter((m) => !solana || solana.has(m.id)).map((m) => mapMarket(m, kind, solana?.get(m.id) ?? [])),
+      assets: rows.filter((m) => !solana || solana.has(m.id)).map((m) => mapMarket(m, kind, solana?.get(m.id)?.chains ?? [])),
       ids: new Set(rows.map((m) => m.id)),
     };
   });
@@ -450,6 +459,21 @@ function downsample(points: ChartPoint[], max = 180): ChartPoint[] {
   }
   out.push(points[points.length - 1]);
   return out;
+}
+
+/** Token prices as CoinGecko returns them, hourly for 2 to 90 days, with no thinning: for reading
+ *  the price at a given hour. Null if CoinGecko has no coin with this id. Kept for ten minutes. */
+export async function getPriceHistory(id: string, days: number): Promise<ChartPoint[] | null> {
+  return cached(`history:${id}:${days}`, 10 * 60 * 1000, async () => {
+    let d: CgChart;
+    try {
+      d = await cgGet<CgChart>(`/coins/${encodeURIComponent(id)}/market_chart`, { vs_currency: "usd", days });
+    } catch (e) {
+      if (e instanceof CoinGeckoError && e.status === 404) return null;
+      throw e;
+    }
+    return (d.prices ?? []).filter(([t, v]) => Number.isFinite(t) && Number.isFinite(v)).map(([t, v]) => ({ t, v }));
+  });
 }
 
 /** Price, market cap and volume history, or null if CoinGecko has no coin with this id. Other failures throw. */

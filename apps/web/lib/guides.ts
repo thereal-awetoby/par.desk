@@ -1,5 +1,9 @@
 // Guides shown on /research, and as cards at the foot of the markets page.
 
+import { THIN_VOLUME_USD, TIGHT_PCT, WIDE_PCT } from "./regime";
+
+const THIN = `$${THIN_VOLUME_USD.toLocaleString("en-US")}`;
+
 export type Guide = {
   /** Anchor on /research, e.g. /research#what-an-xstock-is */
   slug: string;
@@ -31,6 +35,17 @@ export const GUIDES: Guide[] = [
     slug: "premium-and-discount",
     title: "Premium and discount",
     body: "A token can trade above or below the asset it tracks. Par shows the gap as (token price − underlying price) ÷ underlying price, using the latest US market price from Finnhub as the underlying price. A positive number is a premium and a negative one is a discount. Gaps tend to be small while the stock market is open, and wider when it is closed or when on-chain liquidity is thin.",
+  },
+  {
+    slug: "gap-labels",
+    title: "How Par labels the gap",
+    body: [
+      { label: "Tight", text: `the gap is under ${TIGHT_PCT}%, about what fees and the spread cost on a Solana exchange, so the token is in line with the share.` },
+      { label: "Mild premium or discount", text: `${TIGHT_PCT}% to ${WIDE_PCT}% while the US market is open and the token trades at least ${THIN} a day.` },
+      { label: "Wide premium or discount", text: `${WIDE_PCT}% or more, on the same terms.` },
+      { label: "Dislocated", text: `${TIGHT_PCT}% or more while the US market is closed, or on a token that traded less than ${THIN} in the last 24 hours. One of the two prices is stale, so the gap can't be traded away until both trade again.` },
+      { label: "While the market is closed", text: "the share price is the last close, so the gap shows how far the token has moved since. Each asset page shows the gap at that close and how far the token usually moves overnight and over a weekend." },
+    ],
   },
   {
     slug: "nights-and-weekends",

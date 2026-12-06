@@ -26,6 +26,11 @@ export interface Asset {
   lastUpdated: string | null;
 }
 
+import type { MarketSession } from "./market-hours";
+import type { DislocatedBy, Regime } from "./regime";
+
+export type { MarketSession } from "./market-hours";
+
 /** A tokenized asset next to the share it tracks, for the markets page. */
 export interface PremiumRow {
   id: string;
@@ -42,6 +47,10 @@ export interface PremiumRow {
   premiumPct: number;
   /** ISO time of the share price. */
   asOf: string | null;
+  /** Token's 24h trading volume in USD. */
+  volume: number | null;
+  regime: Regime;
+  because: DislocatedBy | null;
 }
 
 /** What /api/premiums returns. `available` is false when no Finnhub key is set. */
@@ -50,6 +59,33 @@ export interface PremiumsResponse {
   /** How many of the largest tokens are compared with their share. */
   limit: number;
   items: PremiumRow[];
+  /** The US market at the time of the response. */
+  session: MarketSession;
+}
+
+/** How far a token moved while the US market was shut, from a close to the next open. */
+export interface ClosedDrift {
+  /** Median move, in percent, over closes followed by an open the next morning. */
+  overnightPct: number | null;
+  /** Median move over weekends and holidays. */
+  weekendPct: number | null;
+  /** Days of token history the medians come from. */
+  days: number;
+}
+
+/** Another token on the same share, for the asset page comparison. */
+export interface SameShareToken {
+  id: string;
+  name: string;
+  symbol: string;
+  image: string | null;
+  /** Who issues it, e.g. "xStocks" or "Ondo", when the name says. */
+  issuer: string | null;
+  price: number | null;
+  premiumPct: number | null;
+  regime: Regime | null;
+  volume: number | null;
+  liquidityUsd: number | null;
 }
 
 /** Price of the real-world asset a token tracks: a share, an ETF unit or a commodity. */
@@ -64,6 +100,8 @@ export interface UnderlyingQuote {
   basis: "share" | "spot";
   /** ISO time of the quote, if known. */
   asOf?: string | null;
+  /** Close of the session before the current one, for a share. */
+  previousClose?: number | null;
 }
 
 export interface AssetDetail extends Asset {
@@ -84,6 +122,19 @@ export interface AssetDetail extends Asset {
   liquidityUsd?: number | null;
   /** Number of Solana wallets holding the token. */
   holders?: number | null;
+  /** US ticker of the share the token tracks, when Par knows it, even if its price didn't load. */
+  ticker?: string | null;
+  /** The gap as a label, when there's a premium. */
+  regime?: Regime | null;
+  because?: DislocatedBy | null;
+  /** The US market when the page was built. */
+  session?: MarketSession | null;
+  /** Premium at the last US close: the token then against the share's closing price. */
+  gapAtClose?: number | null;
+  /** How far the token usually moves while the market is shut. */
+  drift?: ClosedDrift | null;
+  /** Every token on the same share, this one included, when there's more than one. */
+  sameShare?: SameShareToken[];
 }
 
 export interface ChartPoint {
