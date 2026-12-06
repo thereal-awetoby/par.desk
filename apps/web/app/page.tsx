@@ -89,7 +89,7 @@ export default async function LandingPage() {
 
           <div className="hero-stats">
             <div className="hero-stat"><div className="k">Tokenized RWAs</div><div className="v"><CountUp value={rwaCount} format="int" /></div><div className="d">Stocks · ETFs · Commodities on Solana</div></div>
-            <div className="hero-stat"><div className="k">Crypto assets</div><div className="v"><CountUp value={cryptoCount} format="int" /></div><div className="d">Top by market cap</div></div>
+            <div className="hero-stat"><div className="k">Crypto assets</div><div className="v"><CountUp value={cryptoCount} format="int" /></div><div className="d">Top by market cap, no stablecoins</div></div>
             <div className="hero-stat"><div className="k">RWA market cap</div><div className="v"><CountUp value={rwaMcap} /></div><div className="d">All chains, not only Solana</div></div>
             <div className="hero-stat"><div className="k">RWA 24h volume</div><div className="v"><CountUp value={rwaVolume} /></div><div className="d">All venues CoinGecko tracks</div></div>
           </div>

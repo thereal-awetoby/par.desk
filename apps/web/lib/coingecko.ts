@@ -205,12 +205,13 @@ function getSolanaCoins(): Promise<Map<string, string[]>> {
   });
 }
 
-/** A tokenized category, kept to coins that have a Solana address.
- *  If the address list can't be loaded, the category comes back unfiltered rather than empty. */
-function getCategoryAssets(kind: AssetKind): Promise<Asset[]> {
+/** A tokenized category: `assets` holds the coins with a Solana address, the ones Par lists, and
+ *  `ids` every coin in the category on any chain. If the address list can't be loaded, `assets`
+ *  comes back unfiltered rather than empty. */
+function getCategory(kind: AssetKind): Promise<{ assets: Asset[]; ids: Set<string> }> {
   return cached(`category:${kind}`, LIST_TTL, async () => {
     const cat = KIND_CATEGORY[kind];
-    if (!cat) return [];
+    if (!cat) return { assets: [], ids: new Set<string>() };
     const [data, solana] = await Promise.all([
       cgGet<CgMarket[]>("/coins/markets", {
         vs_currency: "usd",
@@ -224,18 +225,50 @@ function getCategoryAssets(kind: AssetKind): Promise<Asset[]> {
       }),
       getSolanaCoins().catch(() => null),
     ]);
-    return data
-      .filter((m) => m && m.id && (!solana || solana.has(m.id)))
-      .map((m) => mapMarket(m, kind, solana?.get(m.id) ?? []));
+    const rows = data.filter((m) => m && m.id);
+    return {
+      assets: rows.filter((m) => !solana || solana.has(m.id)).map((m) => mapMarket(m, kind, solana?.get(m.id) ?? [])),
+      ids: new Set(rows.map((m) => m.id)),
+    };
   });
 }
 
+function getCategoryAssets(kind: AssetKind): Promise<Asset[]> {
+  return getCategory(kind).then((c) => c.assets);
+}
+
+/** How many coins the Crypto list holds. */
+const CRYPTO_COUNT = 50;
+
+/** CoinGecko categories whose coins are not crypto on Par: dollar stablecoins, and tokenized
+ *  funds, treasuries and gold, on any chain. The categories behind Par's own lists count too. */
+const NOT_CRYPTO_CATEGORIES = ["stablecoins", "tokenized-products", "tokenized-treasuries"];
+
+/** Tokenized assets that rank among the largest coins but sit in none of those categories.
+ *  Figure Heloc is a pool of US home equity loans. */
+const NOT_CRYPTO_IDS = ["figure-heloc"];
+
+/** Ids of every coin in a category, among its largest 250. Kept for an hour. */
+function getCategoryIds(category: string): Promise<Set<string>> {
+  return cached(`ids:${category}`, 60 * 60 * 1000, async () => {
+    const data = await cgGet<{ id: string }[]>("/coins/markets", {
+      vs_currency: "usd",
+      category,
+      per_page: 250,
+      order: "market_cap_desc",
+    });
+    return new Set(data.filter((m) => m && m.id).map((m) => m.id));
+  });
+}
+
+/** The largest coins by market cap, before anything is left out (see getAssets). */
 function getCryptoAssets(): Promise<Asset[]> {
   return cached("category:crypto", LIST_TTL, async () => {
     const data = await cgGet<CgMarket[]>("/coins/markets", {
       vs_currency: "usd",
       order: "market_cap_desc",
-      per_page: 50,
+      // Twice the list's size, as stablecoins and tokenized assets fill many of the top places.
+      per_page: CRYPTO_COUNT * 2,
       sparkline: "true",
       price_change_percentage: "24h,7d,30d",
     });
@@ -243,15 +276,20 @@ function getCryptoAssets(): Promise<Asset[]> {
   });
 }
 
-/** Assets of one kind. The lists never share an asset: see RWA_KINDS, and crypto leaves out tokenized assets. */
+/** Assets of one kind. The lists never share an asset: see RWA_KINDS. Crypto is the largest coins
+ *  without stablecoins and tokenized assets on any chain; a category that fails to load leaves
+ *  out nothing rather than failing the list. */
 export async function getAssets(kind: AssetKind): Promise<Asset[]> {
   if (kind === "crypto") {
-    const [list, tokenized] = await Promise.all([
+    const none = new Set<string>();
+    const [list, ...sets] = await Promise.all([
       getCryptoAssets(),
-      Promise.all(RWA_KINDS.map((k) => getCategoryAssets(k).catch(() => [] as Asset[]))),
+      ...RWA_KINDS.map((k) => getCategory(k).then((c) => c.ids, () => none)),
+      ...NOT_CRYPTO_CATEGORIES.map((c) => getCategoryIds(c).catch(() => none)),
     ]);
-    const taken = new Set(tokenized.flat().map((a) => a.id));
-    return list.filter((a) => !taken.has(a.id));
+    const skip = new Set<string>(NOT_CRYPTO_IDS);
+    for (const ids of sets as Set<string>[]) for (const id of ids) skip.add(id);
+    return list.filter((a) => !skip.has(a.id)).slice(0, CRYPTO_COUNT);
   }
   const i = RWA_KINDS.indexOf(kind);
   const [list, before] = await Promise.all([
