@@ -23,6 +23,7 @@ export interface GapLabel {
 }
 
 /**
+ * Dislocated whatever the gap: a token with no trades in the last 24 hours.
  * Tight: within TIGHT_PCT, whatever the session.
  * Dislocated: a wider gap while the US market is closed, or on a token with thin trading.
  *   The share price is stale or the token price is, so the gap can't be traded away right now.
@@ -30,6 +31,8 @@ export interface GapLabel {
  */
 export function gapLabel(pct: number, { marketOpen, volume24h }: { marketOpen: boolean; volume24h: number | null }): GapLabel {
   const size = Math.abs(pct);
+  // A token nobody traded has no market price, so however small its gap, it isn't one you could trade at.
+  if (volume24h === 0) return { regime: "dislocated", because: "thin" };
   if (size < TIGHT_PCT) return { regime: "tight", because: null };
   // A token that barely trades has an unreliable price whether the market is open or not, so that
   // reason comes first.
