@@ -37,14 +37,16 @@ async function finnhubTurn(): Promise<void> {
 }
 
 /**
- * US ticker of the stock or fund a token tracks, read from how the two largest issuers on Solana
- * name their tokens: xStocks ("NVIDIA xStock", NVDAx) and Ondo ("NVIDIA (Ondo Tokenized Stock)", NVDAon).
+ * US ticker of the stock or fund a token tracks, read from how the largest issuers on Solana name
+ * their tokens: xStocks ("NVIDIA xStock", NVDAx), Ondo ("NVIDIA (Ondo Tokenized Stock)", NVDAon) and
+ * Backpack Securities ("Nvidia (Backpack Securities)", NVDA, the share's own ticker).
  * Other tokens get null, so no share price is shown rather than a wrong one.
  */
 export function trackedTicker(name: string, symbol: string): string | null {
   const s = symbol.trim();
   if (/\bxstock$/i.test(name.trim()) && /^[a-z0-9.]+x$/i.test(s)) return s.slice(0, -1).toUpperCase();
   if (/\(ondo tokenized\b/i.test(name) && /^[a-z0-9.]+on$/i.test(s)) return s.slice(0, -2).toUpperCase();
+  if (/\bbackpack securities\b/i.test(name) && /^[a-z][a-z0-9.]{0,6}$/i.test(s)) return s.toUpperCase();
   return null;
 }
 
@@ -141,10 +143,11 @@ function gapAtLastClose(points: ChartPoint[], share: ShareQuote, session: Market
   return Math.abs(gap) <= MAX_GAP_PCT ? gap : null;
 }
 
-/** "xStocks" or "Ondo", from the names trackedTicker reads. */
+/** "xStocks", "Ondo" or "Backpack", from the names trackedTicker reads. */
 function issuerOf(name: string): string | null {
   if (/\bxstock\b/i.test(name)) return "xStocks";
   if (/\bondo\b/i.test(name)) return "Ondo";
+  if (/\bbackpack securities\b/i.test(name)) return "Backpack";
   return null;
 }
 

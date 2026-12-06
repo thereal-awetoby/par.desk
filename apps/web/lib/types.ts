@@ -79,7 +79,7 @@ export interface SameShareToken {
   name: string;
   symbol: string;
   image: string | null;
-  /** Who issues it, e.g. "xStocks" or "Ondo", when the name says. */
+  /** Who issues it, e.g. "xStocks", "Ondo" or "Backpack", when the name says. */
   issuer: string | null;
   price: number | null;
   premiumPct: number | null;

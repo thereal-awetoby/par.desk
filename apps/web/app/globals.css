@@ -649,7 +649,7 @@ table.data { min-width: 720px; }
 @media (max-width: 640px) { .mover-card { grid-template-columns: 1fr; } }
 
 /* asset detail */
-.detail-name { font-family: var(--serif); font-size: clamp(30px, 3.4vw, 44px); font-weight: 560; letter-spacing: -0.02em; margin: 0; }
+.detail-name { font-family: var(--serif); font-size: clamp(30px, 3.4vw, 44px); font-weight: 560; letter-spacing: -0.02em; margin: 0; overflow-wrap: break-word; text-wrap: balance; }
 .detail-symbol { font-family: var(--mono); font-size: 18px; color: var(--muted); font-weight: 400; letter-spacing: 0; }
 .detail-tags { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .detail-change { font-family: var(--mono); font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -821,7 +821,8 @@ table.data { min-width: 720px; }
 
 /* ---------- asset page: watch button + token vs underlying ---------- */
 .detail-side { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
-@media (max-width: 760px) { .detail-side { align-items: flex-start; } }
+/* phones: the price and watch button get their own row, so the name keeps the width beside the logo */
+@media (max-width: 760px) { .detail-side { align-items: flex-start; flex-basis: 100%; } }
 
 .watch-btn {
   display: inline-flex; align-items: center; gap: 7px;
