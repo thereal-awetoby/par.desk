@@ -1,1 +1,110 @@
-# stockchain
+# Par
+
+Par is a dashboard for tokenized stocks, ETFs and commodities on Solana. It shows how far each token trades from the share it tracks, what a trade costs on Solana, and how the market moves next to crypto.
+
+Live site: [par.asgaya.org](https://par.asgaya.org)
+
+![Par home page](docs/screenshots/home.webp)
+
+## What Par shows
+
+### Markets
+
+Every tokenized stock, ETF and commodity on Solana that CoinGecko lists, next to the 50 largest crypto assets (stablecoins and tokenized assets left out). Each row has the price, the 24-hour, 7-day and 30-day change, market cap and 24-hour volume. For the 40 largest tokens that track a listed share, it also shows the gap to that share.
+
+Above the table are the tokenized market cap against crypto over the last 7 days, the most traded tokens, the biggest 24-hour gainers and the widest gaps.
+
+![Markets page](docs/screenshots/markets.webp)
+
+### Token vs share price
+
+A tokenized stock tracks a listed share but trades on its own market, so the two prices can drift apart. For xStocks, Ondo and Backpack Securities tokens, and others that CoinGecko groups under a stock or fund, Par gets the share price from Finnhub and shows how far the token is above or below it. The same panel shows whether the US market is open, the gap at the last close, and how far the token moved on a typical night and weekend over the last 30 days.
+
+![NVIDIA xStock next to the NVDA share price](docs/screenshots/asset.webp)
+
+Each gap gets a label:
+
+| Label | When |
+| --- | --- |
+| Tight | Under 0.5% |
+| Mild premium or discount | 0.5% to 2%, with the token and the share both trading |
+| Wide premium or discount | 2% or more, with both trading |
+| Dislocated | 0.5% or more while the US market is closed, or on a token that traded less than $10,000 in 24 hours. A token with no trades in 24 hours is always Dislocated. |
+
+### Cost to trade
+
+Par asks Jupiter for a quote to buy $1,000 and $5,000 of the token with USDC, then to sell the same tokens straight back. The difference between what goes in and what comes back is the round-trip cost, and half of it is the cost each way. Jupiter's 0.1% fee is included; Solana network fees are not. If other tokens track the same share, they are listed below with their gap, 24-hour volume and liquidity on Solana.
+
+![Cost to trade NVIDIA xStock, and the three NVDA tokens](docs/screenshots/cost-to-trade.webp)
+
+### Compare
+
+Up to six assets on one chart, each indexed to 100, over 1 day, 7 days, 30 days, 90 days or 1 year.
+
+![NVDAX, SPYX, GLDX, BTC and SOL over 30 days](docs/screenshots/compare.webp)
+
+Par also has a watchlist, saved in your browser, and a Research page with short guides on xStocks, Ondo tokens, tokenized gold, how gaps are labelled, how the cost to trade is worked out, and the risks.
+
+The screenshots show the site's data on 6 December 2026.
+
+## Run it locally
+
+Requires Node.js 20.9 or later.
+
+```bash
+git clone https://github.com/thereal-awetoby/stockchain.git
+cd stockchain
+npm install
+npm run dev
+```
+
+Then open http://localhost:3200.
+
+For a production build, run `npm run build`, then `npm start`. `npm run typecheck` checks the types.
+
+### API keys
+
+Par runs without any keys, but each one adds data or raises a limit. Put them in `apps/web/.env.local`:
+
+```bash
+COINGECKO_API_KEY=
+FINNHUB_API_KEY=
+JUPITER_API_KEY=
+```
+
+| Variable | With it | Without it |
+| --- | --- | --- |
+| `COINGECKO_API_KEY` | Higher CoinGecko rate limits. Demo and paid keys both work. | CoinGecko's keyless API, which allows fewer requests |
+| `FINNHUB_API_KEY` | Share prices, and with them gaps and labels. A free key works. | No share prices or gaps; the rest of the site works |
+| `JUPITER_API_KEY` | Jupiter allows 60 quotes a minute instead of 30. A free key works. | 30 quotes a minute, shared with anything else calling from the same server address |
+
+The keys are read on the server only.
+
+## How it's built
+
+- Next.js 16 with the App Router, React 19 and TypeScript, in an npm workspace. The app is in `apps/web`.
+- The only runtime dependencies are Next.js and React. Charts are SVG drawn in the components, and the styles are plain CSS in `app/globals.css`.
+- No database. Server code calls the data sources and keeps each answer in memory for a short time.
+- US market hours, holidays and early closes are worked out from NYSE rules in `lib/market-hours.ts`.
+
+| Data | Source | Refreshed after |
+| --- | --- | --- |
+| Token lists, prices, market caps, volume | [CoinGecko API](https://www.coingecko.com/en/api) | 5 minutes, 2 on asset pages |
+| Which share a token tracks | Token names, then CoinGecko's RWA data | 1 day |
+| Liquidity and holders on Solana | CoinGecko on-chain data | 5 minutes |
+| US share prices | [Finnhub](https://finnhub.io) | 2 minutes |
+| Cost to trade | [Jupiter](https://jup.ag) | 1 minute |
+
+```
+apps/web/
+  app/          pages and API routes
+  components/   page components
+  lib/          data sources, caching, market hours, gap labels
+  public/       images
+```
+
+## Disclaimer
+
+Par is for information only and is not financial advice. A tokenized stock is not the share itself, and its price can move away from the share's.
+
+Built by Builder Toby ([thereal-awetoby](https://github.com/thereal-awetoby)).
