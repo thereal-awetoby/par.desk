@@ -214,6 +214,80 @@ export async function getSolanaAddress(id: string): Promise<string | null> {
   return coins?.get(id)?.address ?? null;
 }
 
+// CoinGecko's RWA data groups the tokens of every issuer under the stock, fund or commodity they
+// track: "NVIDIA" lists NVDAx, NVDAon and the rest. Par uses it to find the share of a token
+// whose name doesn't say which one it is.
+interface CgRwa {
+  id?: string;
+  symbol?: string;
+  name?: string;
+  asset_type?: string;
+}
+interface CgRwaDetail extends CgRwa {
+  tokens?: { id?: string }[] | null;
+}
+
+const RWA_TTL = 24 * 60 * 60 * 1000;
+// When the RWA data can't be loaded, Par stops asking for a quarter of an hour.
+const rwaState = globalThis as unknown as { __rwaDownUntil?: number };
+
+/** Every RWA CoinGecko tracks, or null while the list can't be loaded. */
+async function getRwaList(): Promise<CgRwa[] | null> {
+  if ((rwaState.__rwaDownUntil ?? 0) > Date.now()) return null;
+  try {
+    const list = await cached("rwas:list", RWA_TTL, () => cgGet<CgRwa[]>("/rwas/list"));
+    return Array.isArray(list) ? list : null;
+  } catch {
+    rwaState.__rwaDownUntil = Date.now() + 15 * 60 * 1000;
+    return null;
+  }
+}
+
+/** Coin ids CoinGecko lists as tokens of one RWA. */
+function getRwaTokenIds(rwaId: string): Promise<Set<string>> {
+  return cached(`rwas:tokens:${rwaId}`, RWA_TTL, async () => {
+    const r = await cgGet<CgRwaDetail>(`/rwas/${encodeURIComponent(rwaId)}`, { tokens: "true" });
+    return new Set((r.tokens ?? []).map((t) => t?.id).filter((id): id is string => !!id));
+  });
+}
+
+const NAME_NOISE = new Set(["inc", "corp", "corporation", "co", "company", "holdings", "group", "ltd", "limited", "plc", "the", "class", "ordinary", "shares", "common", "stock"]);
+
+/** A company or token name reduced to the words that identify it: "CURRENC Group Inc." → "currenc". */
+function nameKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\(.*?\)/g, " ")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && !NAME_NOISE.has(w))
+    .join(" ");
+}
+
+/**
+ * The ticker of the listed stock or fund a token is a version of, from CoinGecko's RWA data. RWAs
+ * whose symbol or name matches the token are checked for the token's coin id, so a match is
+ * CoinGecko's own grouping, not a guess. Null for commodities, for tokens CoinGecko hasn't grouped,
+ * and while the RWA data can't be loaded. Kept for a day.
+ */
+export function getRwaTicker(coin: { id: string; name: string; symbol: string }): Promise<string | null> {
+  return cached(`rwa-ticker:${coin.id}`, RWA_TTL, async () => {
+    const list = await getRwaList();
+    // Thrown rather than returned, so the miss isn't kept and the next request asks again.
+    if (!list) throw new Error("CoinGecko RWA list unavailable");
+    const symbol = coin.symbol.trim().toLowerCase();
+    const name = nameKey(coin.name);
+    const candidates = list
+      .filter((r) => (r.asset_type === "stock" || r.asset_type === "etf") && r.id && r.symbol)
+      .filter((r) => r.symbol!.toLowerCase() === symbol || (!!name && nameKey(r.name ?? "") === name))
+      .slice(0, 3);
+    for (const r of candidates) {
+      const ids = await getRwaTokenIds(r.id!).catch(() => null);
+      if (ids?.has(coin.id)) return r.symbol!.toUpperCase();
+    }
+    return null;
+  }).catch(() => null);
+}
+
 /** A tokenized category: `assets` holds the coins with a Solana address, the ones Par lists, and
  *  `ids` every coin in the category on any chain. If the address list can't be loaded, `assets`
  *  comes back unfiltered rather than empty. */
