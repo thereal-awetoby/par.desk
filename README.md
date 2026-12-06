@@ -16,11 +16,17 @@ Above the table are the tokenized market cap against crypto over the last 7 days
 
 ![Markets page](docs/screenshots/markets.webp)
 
+### Converter
+
+At the top of every asset page, a converter turns an amount of the token into money and back. Type on either side and the other updates at the current price. It works in the 45 fiat currencies CoinGecko quotes, including US dollars, euros, pounds and naira, plus BTC, ETH and SOL. It starts in US dollars and remembers the last currency picked. Fees and slippage are not included.
+
+![NVIDIA xStock page with the converter at the top](docs/screenshots/asset.webp)
+
 ### Token vs share price
 
 A tokenized stock tracks a listed share but trades on its own market, so the two prices can drift apart. For xStocks, Ondo and Backpack Securities tokens, and others that CoinGecko groups under a stock or fund, Par gets the share price from Finnhub and shows how far the token is above or below it. The same panel shows whether the US market is open, the gap at the last close, and how far the token moved on a typical night and weekend over the last 30 days.
 
-![NVIDIA xStock next to the NVDA share price](docs/screenshots/asset.webp)
+![NVIDIA xStock next to the NVDA share price](docs/screenshots/gap.webp)
 
 Each gap gets a label:
 
@@ -89,7 +95,7 @@ The keys are read on the server only.
 
 | Data | Source | Refreshed after |
 | --- | --- | --- |
-| Token lists, prices, market caps, volume | [CoinGecko API](https://www.coingecko.com/en/api) | 5 minutes, 2 on asset pages |
+| Token lists, prices in each currency, market caps, volume | [CoinGecko API](https://www.coingecko.com/en/api) | 5 minutes, 2 on asset pages |
 | Which share a token tracks | Token names, then CoinGecko's RWA data | 1 day |
 | Liquidity and holders on Solana | CoinGecko on-chain data | 5 minutes |
 | US share prices | [Finnhub](https://finnhub.io) | 2 minutes |
@@ -107,4 +113,4 @@ apps/web/
 
 Par is for information only and is not financial advice. A tokenized stock is not the share itself, and its price can move away from the share's.
 
-Built by Builder Toby ([thereal-awetoby](https://github.com/thereal-awetoby)).
+Built by Builder Toby ([thereal-awetoby](https://github.com/thereal-awetoby)) and Pinnacle ([PinnacleCryptNG](https://github.com/PinnacleCryptNG)).
