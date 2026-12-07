@@ -149,6 +149,25 @@ export function usMarketSession(now: number = Date.now()): MarketSession {
   return { open, lastClose: last.close, nextOpen: next.open, closesAt: open ? current.close : null };
 }
 
+/**
+ * Where the gold market stands. Spot gold trades around the clock on weekdays and is shut from
+ * Friday 5:00 PM until Sunday 6:00 PM New York time. Short breaks on weekdays and holiday
+ * closures aren't counted, so a gap can read as open when gold is briefly shut.
+ */
+export function goldMarketSession(now: number = Date.now()): MarketSession {
+  const today = nyParts(now);
+  // The Friday on or before today starts the weekend closure that matters.
+  const friday = addDays(today, -((weekday(today) - 5 + 7) % 7));
+  const close = nyTime(friday, 17, 0);
+  const reopen = nyTime(addDays(friday, 2), 18, 0);
+  const nextFriday = addDays(friday, 7);
+  if (now >= reopen) {
+    return { open: true, lastClose: close, nextOpen: nyTime(addDays(nextFriday, 2), 18, 0), closesAt: nyTime(nextFriday, 17, 0) };
+  }
+  if (now >= close) return { open: false, lastClose: close, nextOpen: reopen, closesAt: null };
+  return { open: true, lastClose: nyTime(addDays(friday, -7), 17, 0), nextOpen: reopen, closesAt: close };
+}
+
 /** Every stretch the market was shut between two sessions, from a close to the next open,
  *  for closes from `from` up to `to`. */
 export function closedStretches(from: number, to: number): { close: number; open: number }[] {

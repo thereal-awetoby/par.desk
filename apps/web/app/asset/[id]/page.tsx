@@ -14,6 +14,8 @@ import PriceConverter from "@/components/PriceConverter";
 import { USDC_MINT } from "@/lib/jupiter";
 import { getMarketExtras } from "@/lib/underlying";
 import { usd, compact, pct, num } from "@/lib/format";
+import { fmtGap, REGIME_LABEL, regimeTone } from "@/lib/regime";
+import GapDot from "@/components/GapDot";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +70,19 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   const compareHref = `/compare?ids=${encodeURIComponent([...new Set([d.id, "bitcoin", "solana", "sp500-xstock"])].join(","))}`;
   const description = stripHtml(d.description);
   const tradeCostMint = d.world === "rwa" && d.solanaAddress && d.solanaAddress !== USDC_MINT ? d.solanaAddress : null;
+  // The gap to the share, shown under the price and linked to the panel that explains it.
+  const gap =
+    d.underlying && d.premiumPct != null && d.regime
+      ? {
+          word: Math.abs(d.premiumPct) < 0.005 ? "" : d.premiumPct > 0 ? "Premium" : "Discount",
+          value: fmtGap(d.premiumPct),
+          // Gold is compared with the price of gold; everything else with a share.
+          ref: d.underlying.basis === "spot" ? "gold" : d.underlying.symbol,
+          against: d.underlying.basis === "spot" ? "gold price" : `${d.underlying.symbol} share price`,
+          tone: regimeTone(d.regime),
+          regime: d.regime,
+        }
+      : null;
 
   return (
     <>
@@ -104,6 +119,19 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
                   <span className={`detail-change ${(d.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(d.change24h)}<span>24h</span></span>
                 )}
               </div>
+              {gap && (
+                <a
+                  className="detail-gap"
+                  href="#underlying-title"
+                  aria-label={`${REGIME_LABEL[gap.regime]}: ${gap.value} against the ${gap.against}`}
+                >
+                  <GapDot regime={gap.regime} />
+                  <span>
+                    {gap.word && `${gap.word} `}<span className="detail-gap-num">{gap.value}</span> vs {gap.ref}
+                  </span>
+                  <span className="detail-gap-tone">{gap.tone[0].toUpperCase() + gap.tone.slice(1)}</span>
+                </a>
+              )}
               <WatchButton id={d.id} />
             </div>
           </div>
@@ -138,6 +166,8 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             because={d.because ?? null}
             session={d.session ?? null}
             gapAtClose={d.gapAtClose ?? null}
+            gapWithheld={d.gapWithheld ?? false}
+            gold={d.gold ?? false}
             drift={d.drift ?? null}
           />
         )}

@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
+import { usd } from "./format";
+import { REGIME_LABEL } from "./regime";
 import type { MarketSession, PremiumRow, PremiumsResponse } from "./types";
+
+/** What a gap is measured against, in a few words: "NVDA", or "gold" for a gold token. */
+export function gapAgainst(row: Pick<PremiumRow, "basis" | "ticker">): string {
+  return row.basis === "spot" ? "gold" : row.ticker;
+}
+
+/** A gap's label and the two prices behind it, for a tooltip. */
+export function gapTitle(row: PremiumRow): string {
+  const against = row.basis === "spot" ? `gold ${usd(row.share)} an ounce` : `${row.ticker} share ${usd(row.share)}`;
+  return `${REGIME_LABEL[row.regime]}: token ${usd(row.price)}, ${against}`;
+}
 
 /** Premiums from /api/premiums. "off" means the server has no share prices to compare with. */
 export type Premiums =

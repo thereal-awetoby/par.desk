@@ -31,21 +31,23 @@ import type { DislocatedBy, Regime } from "./regime";
 
 export type { MarketSession } from "./market-hours";
 
-/** A tokenized asset next to the share it tracks, for the markets page. */
+/** A tokenized asset next to the share it tracks, or for a gold token the price of gold, for the markets page. */
 export interface PremiumRow {
   id: string;
   name: string;
   symbol: string;
   image: string | null;
-  /** US ticker of the share, e.g. "NVDA". */
+  /** US ticker of the share, e.g. "NVDA"; "XAU" for a gold token. */
   ticker: string;
+  /** "share" for a stock or fund share, "spot" for the price of an ounce of gold. */
+  basis: "share" | "spot";
   /** Token price in USD. */
   price: number;
-  /** Latest US share price in USD. */
+  /** Latest price in USD of what the token is compared with: a share, or an ounce of gold. */
   share: number;
   /** ((token price − share price) ÷ share price) × 100. */
   premiumPct: number;
-  /** ISO time of the share price. */
+  /** ISO time of the share price; null for gold. */
   asOf: string | null;
   /** Token's 24h trading volume in USD. */
   volume: number | null;
@@ -144,6 +146,10 @@ export interface AssetDetail extends Asset {
   underlying?: UnderlyingQuote | null;
   /** ((token price − underlying price) ÷ underlying price) × 100. */
   premiumPct?: number | null;
+  /** The share or gold price loaded, but the token is too far from it to be one share or ounce each, so neither is shown. */
+  gapWithheld?: boolean;
+  /** A token of one troy ounce of gold, so it is compared with the gold price, not a share price. */
+  gold?: boolean;
   /** USD liquidity across the token's pools on Solana. */
   liquidityUsd?: number | null;
   /** Number of Solana wallets holding the token. */

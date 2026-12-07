@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Asset, AssetKind, PremiumRow } from "@/lib/types";
-import { removeWatch, useWatchlist } from "@/lib/watchlist";
-import { usePremiums, type Premiums } from "@/lib/premiums";
+import { removeWatch, useWatchlist, watchlistIsSaved } from "@/lib/watchlist";
+import { gapTitle, usePremiums, type Premiums } from "@/lib/premiums";
 import { fmtGap, REGIME_LABEL } from "@/lib/regime";
 import { usd } from "@/lib/format";
 import AssetAvatar from "./AssetAvatar";
@@ -21,13 +21,13 @@ function Delta({ v }: { v: number | null }) {
   return <span className={`delta ${up ? "up" : "down"}`}>{up ? "▲" : "▼"} {Math.abs(v).toFixed(2)}%</span>;
 }
 
-/** A token's gap to its share with its label. Crypto has no share, so its cell stays empty. */
+/** A token's gap to its share, or for gold to the gold price, with its label. Crypto has neither, so its cell stays empty. */
 function Gap({ a, row, state }: { a: Asset; row: PremiumRow | undefined; state: Premiums }) {
   if (a.world !== "rwa" || state.status === "off") return null;
   if (state.status === "loading") return <span className="skeleton prem-skel" aria-hidden="true" />;
   if (!row) return <span className="delta flat">—</span>;
   return (
-    <span className="prem" title={`${REGIME_LABEL[row.regime]}: token ${usd(row.price)}, ${row.ticker} share ${usd(row.share)}`}>
+    <span className="prem" title={gapTitle(row)}>
       <GapDot regime={row.regime} />
       <span className="sr-only">{REGIME_LABEL[row.regime]}, </span>
       {fmtGap(row.premiumPct)}
@@ -109,18 +109,26 @@ export default function WatchlistView({ assets }: { assets: Asset[] }) {
     );
   }
 
+  const unsaved = watchlistIsSaved() ? null : (
+    <p className="wl-unsaved" role="status">This browser is blocking site storage, so this list will be gone when you reload or close the tab.</p>
+  );
+
   if (ids.length === 0) {
     return (
-      <div className="empty">
-        <p className="empty-title">No assets yet</p>
-        <p>Open any asset and select Add to watchlist to follow it here.</p>
-        <Link href="/app" className="btn btn-ink">Explore markets</Link>
-      </div>
+      <>
+        {unsaved}
+        <div className="empty">
+          <p className="empty-title">No assets yet</p>
+          <p>Open any asset and select Add to watchlist to follow it here.</p>
+          <Link href="/app" className="btn btn-ink">Explore markets</Link>
+        </div>
+      </>
     );
   }
 
   return (
     <>
+      {unsaved}
       <div className="wl-bar">
         <span className="wl-count">{ids.length} {ids.length === 1 ? "asset" : "assets"}</span>
         {ids.length > 1 && (
@@ -136,7 +144,7 @@ export default function WatchlistView({ assets }: { assets: Asset[] }) {
           <span className="wl-type">Type</span>
           <span className="wl-num">Price</span>
           {premiums.status !== "off" && (
-            <span className="wl-num wl-gap" title="Token price against the latest US price of the share it tracks">Gap to share</span>
+            <span className="wl-num wl-gap" title="Token price against the latest US price of the share it tracks, or the price of gold for a gold token">Gap</span>
           )}
           <span className="wl-num wl-24h">24h</span>
           <span className="wl-num wl-7d">7d</span>

@@ -1,13 +1,12 @@
 "use client";
 import Link from "next/link";
-import { usePremiums } from "@/lib/premiums";
+import { gapAgainst, gapTitle, usePremiums } from "@/lib/premiums";
 import { fmtGap, REGIME_LABEL } from "@/lib/regime";
-import { usd } from "@/lib/format";
 import AssetAvatar from "./AssetAvatar";
 import GapDot from "./GapDot";
 
-/** The tokens furthest from the share they track, as a card in the markets highlights.
- *  Hidden when there are no share prices to compare with. */
+/** The tokens furthest from the share or the price of gold they track, as a card in the markets highlights.
+ *  Hidden when there are no prices to compare with. */
 export default function PremiumGaps() {
   const premiums = usePremiums();
   if (premiums.status === "off" || premiums.status === "failed") return null;
@@ -21,16 +20,16 @@ export default function PremiumGaps() {
     <section className="hl-card hl-gaps" aria-labelledby="hl-gaps" aria-busy={rows ? undefined : true}>
       <div className="hl-head">
         <h2 id="hl-gaps">Widest gaps</h2>
-        <span>Token vs share price</span>
+        <span>Token vs share or gold price</span>
       </div>
       <ul className="hl-list">
         {rows
           ? rows.map((r) => (
               <li key={r.id}>
-                <Link href={`/asset/${encodeURIComponent(r.id)}`} title={`${REGIME_LABEL[r.regime]}: token ${usd(r.price)}, ${r.ticker} share ${usd(r.share)}`}>
+                <Link href={`/asset/${encodeURIComponent(r.id)}`} title={gapTitle(r)}>
                   <AssetAvatar src={r.image} name={r.name} symbol={r.symbol} size={26} />
                   <span className="hl-name">{r.name}</span>
-                  <span className="hl-vs">{r.premiumPct >= 0 ? "above" : "below"} {r.ticker}</span>
+                  <span className="hl-vs">{r.premiumPct >= 0 ? "above" : "below"} {gapAgainst(r)}</span>
                   <span className="hl-gap"><GapDot regime={r.regime} /><span className="sr-only">{REGIME_LABEL[r.regime]}, </span>{fmtGap(r.premiumPct)}</span>
                 </Link>
               </li>

@@ -10,8 +10,8 @@ const TOKENIZED: AssetKind[] = ["stock", "etf", "commodity"];
 
 /**
  * Premium or discount of tokenized assets to their shares, with each gap's label and the US
- * market session. The largest tokens by default; ?ids=a,b,c prices those instead (up to
- * PREMIUM_IDS_LIMIT), for the watchlist.
+ * market session. The largest tokens by default; ?ids=a,b,c prices those instead, for the
+ * watchlist: the largest PREMIUM_IDS_LIMIT of the tokenized ones among them.
  */
 export async function GET(req: NextRequest) {
   const session = usMarketSession();

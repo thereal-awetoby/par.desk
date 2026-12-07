@@ -36,7 +36,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "premium-and-discount",
     title: "Premium and discount",
-    body: "A token can trade above or below the asset it tracks. Par shows the gap as (token price − underlying price) ÷ underlying price, using the latest US market price from Finnhub as the underlying price. A positive number is a premium and a negative one is a discount. Gaps tend to be small while the stock market is open, and wider when it is closed or when on-chain liquidity is thin.",
+    body: "A token can trade above or below the asset it tracks. Par shows the gap as (token price − underlying price) ÷ underlying price, using the latest US market price from Finnhub as the underlying price. For tokens that each stand for a troy ounce of gold, such as PAX Gold and Tether Gold, the underlying price is the price of an ounce of gold from CoinGecko. A positive number is a premium and a negative one is a discount. Gaps tend to be small while the stock market is open, and wider when it is closed or when on-chain liquidity is thin.",
   },
   {
     slug: "gap-labels",
@@ -45,8 +45,9 @@ export const GUIDES: Guide[] = [
       { label: "Tight", text: `the gap is under ${TIGHT_PCT}%, about what fees and the spread cost on a Solana exchange, so the token is in line with the share.` },
       { label: "Mild premium or discount", text: `${TIGHT_PCT}% to ${WIDE_PCT}% while the US market is open and the token trades at least ${THIN} a day.` },
       { label: "Wide premium or discount", text: `${WIDE_PCT}% or more, on the same terms.` },
-      { label: "Dislocated", text: `${TIGHT_PCT}% or more while the US market is closed, or on a token that traded less than ${THIN} in the last 24 hours, and any gap at all on a token with no trades. One of the two prices is stale, so the gap can't be traded away until both trade again.` },
+      { label: "Dislocated", text: `${TIGHT_PCT}% or more while the market it is compared with is closed (the US market for shares, the gold market for gold tokens), or on a token that traded less than ${THIN} in the last 24 hours, and any gap at all on a token with no trades. One of the two prices is stale, so the gap can't be traded away until both trade again.` },
       { label: "While the market is closed", text: "the share price is the last close, so the gap shows how far the token has moved since. Each asset page shows the gap at that close and how far the token usually moves overnight and over a weekend." },
+      { label: "Gold hours", text: "the gold market is shut from Friday 5:00 PM to Sunday 6:00 PM New York time. Par doesn't count short breaks on weekdays or holiday closures." },
     ],
   },
   {
@@ -68,7 +69,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "gold-on-solana",
     title: "Gold on Solana",
-    body: "Gold xStock (GLDx) tracks SPDR Gold Shares (GLD), a US-listed fund that holds gold bullion, and each token is backed 1:1 by a GLD share held by a custodian. Its price follows one GLD share, not one ounce of gold. Tokens such as PAX Gold and Tether Gold work differently: each one represents a troy ounce of gold, so they follow the spot price per ounce.",
+    body: "Gold xStock (GLDx) tracks SPDR Gold Shares (GLD), a US-listed fund that holds gold bullion, and each token is backed 1:1 by a GLD share held by a custodian. Its price follows one GLD share, not one ounce of gold. Tokens such as PAX Gold and Tether Gold work differently: each one represents a troy ounce of gold, so they follow the spot price per ounce. Par compares each of them with CoinGecko's price of gold and labels the gap the way it does for a share. A token that holds a gram of gold, not an ounce, is too far from that price, so Par doesn't show a gap for it.",
     source: { label: "Kraken", href: "https://www.kraken.com/xstocks/gldx" },
   },
   {
@@ -78,7 +79,7 @@ export const GUIDES: Guide[] = [
       { label: "Issuer and custody", text: "the token depends on the issuer holding the underlying asset." },
       { label: "Liquidity", text: `in thin on-chain pools, large trades move the price. Each tokenized asset's page shows what ${SIZES.map((s) => `a ${s}`).join(" and ")} order cost.` },
       { label: "Access", text: "tokenized stocks are not offered in every country, including the United States." },
-      { label: "Data", text: "token prices come from CoinGecko, share prices from Finnhub and trading costs from Jupiter. Prices are cached for a few minutes at most, and quotes for a minute." },
+      { label: "Data", text: "token prices and the price of gold come from CoinGecko, share prices from Finnhub and trading costs from Jupiter. Prices are cached for a few minutes at most, and quotes for a minute." },
     ],
   },
 ];

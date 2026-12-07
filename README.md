@@ -24,7 +24,7 @@ At the top of every asset page, a converter turns an amount of the token into mo
 
 ### Token vs share price
 
-A tokenized stock tracks a listed share but trades on its own market, so the two prices can drift apart. For xStocks, Ondo and Backpack Securities tokens, and others that CoinGecko groups under a stock or fund, Par gets the share price from Finnhub and shows how far the token is above or below it. The same panel shows whether the US market is open, the gap at the last close, and how far the token moved on a typical night and weekend over the last 30 days.
+A tokenized stock tracks a listed share but trades on its own market, so the two prices can drift apart. For xStocks, Ondo and Backpack Securities tokens, and others that CoinGecko groups under a stock or fund, Par gets the share price from Finnhub and shows how far the token is above or below it. The same panel shows whether the US market is open, the gap at the last close, and how far the token moved on a typical night and weekend over the last 30 days. Tokens that each stand for one troy ounce of gold, such as PAX Gold and Tether Gold, are compared with the price of gold from CoinGecko instead, and the gap is labelled the same way.
 
 ![NVIDIA xStock next to the NVDA share price](docs/screenshots/gap.webp)
 
@@ -99,6 +99,7 @@ The keys are read on the server only.
 | Which share a token tracks | Token names, then CoinGecko's RWA data | 1 day |
 | Liquidity and holders on Solana | CoinGecko on-chain data | 5 minutes |
 | US share prices | [Finnhub](https://finnhub.io) | 2 minutes |
+| Price of gold, and which tokens are gold | CoinGecko API, its tokenized gold category | 1 minute, 1 hour |
 | Cost to trade | [Jupiter](https://jup.ag) | 1 minute |
 
 ```

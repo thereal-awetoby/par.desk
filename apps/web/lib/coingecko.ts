@@ -344,6 +344,36 @@ function getCategoryIds(category: string): Promise<Set<string>> {
   });
 }
 
+/** Ids of the tokenized gold coins on any chain, among the largest 250 in CoinGecko's category. Kept for an hour. */
+export function getGoldTokenIds(): Promise<Set<string>> {
+  return getCategoryIds("tokenized-gold");
+}
+
+/** A coin's price in US dollars and in troy ounces of gold, both from one CoinGecko response. */
+export interface GoldQuote {
+  usd: number;
+  xau: number;
+}
+
+/** The named coins priced in dollars and in ounces of gold, which CoinGecko quotes as XAU. Both prices
+ *  come from one response, so they belong together. CoinGecko updates the gold rate every minute. */
+export async function getGoldQuotes(ids: string[]): Promise<Map<string, GoldQuote>> {
+  const list = [...new Set(ids)].sort();
+  if (list.length === 0) return new Map();
+  return cached(`gold:${list.join(",")}`, 60 * 1000, async () => {
+    const data = await cgGet<Record<string, { usd?: number | null; xau?: number | null } | undefined>>("/simple/price", {
+      ids: list.join(","),
+      vs_currencies: "usd,xau",
+    });
+    const out = new Map<string, GoldQuote>();
+    for (const id of list) {
+      const p = data?.[id];
+      if (p && typeof p.usd === "number" && p.usd > 0 && typeof p.xau === "number" && p.xau > 0) out.set(id, { usd: p.usd, xau: p.xau });
+    }
+    return out;
+  });
+}
+
 /** The largest coins by market cap, before anything is left out (see getAssets). */
 function getCryptoAssets(): Promise<Asset[]> {
   return cached("category:crypto", LIST_TTL, async () => {
