@@ -1,6 +1,6 @@
 import { cached } from "./cache";
-import { getAssets, getPriceHistory, getRwaTicker, getSolanaAddress, getSolanaTokenStats } from "./coingecko";
-import { closedStretches, usMarketSession, type MarketSession } from "./market-hours";
+import { getAssets, getGoldQuotes, getGoldTokenIds, getPriceHistory, getRwaTicker, getSolanaAddress, getSolanaTokenStats, type GoldQuote } from "./coingecko";
+import { closedStretches, goldMarketSession, usMarketSession, type MarketSession } from "./market-hours";
 import { gapLabel } from "./regime";
 import type { Asset, AssetDetail, AssetKind, ChartPoint, ClosedDrift, PremiumRow, SameShareToken, UnderlyingQuote } from "./types";
 
@@ -28,8 +28,21 @@ function maxGap(a: { volume: number | null }): number {
   return a.volume === 0 ? Infinity : MAX_GAP_PCT;
 }
 
+/** The widest gap shown for a gold token. A gold token with no trades isn't excused a wider gap: gold can't
+ *  be 90% off, but a token of a gram of gold, not an ounce, is. */
+function maxGoldGap(): number {
+  return MAX_GAP_PCT;
+}
+
 function gapPct(tokenPrice: number, sharePrice: number): number {
   return ((tokenPrice - sharePrice) / sharePrice) * 100;
+}
+
+/** A gold token's gap to gold, one troy ounce a token. CoinGecko prices the token in dollars and in
+ *  ounces of gold, so the price of an ounce is the first divided by the second. */
+function goldGap(q: GoldQuote): { goldUsd: number; gap: number } {
+  const goldUsd = q.usd / q.xau;
+  return { goldUsd, gap: gapPct(q.usd, goldUsd) };
 }
 
 // Finnhub also allows at most 30 calls a second, so calls start at least 60 ms apart.
@@ -200,15 +213,17 @@ async function sameShareTokens(d: AssetDetail, ticker: string, share: ShareQuote
 
 type Extras = Pick<
   AssetDetail,
-  "underlying" | "premiumPct" | "liquidityUsd" | "holders" | "ticker" | "regime" | "because" | "session" | "gapAtClose" | "drift" | "sameShare"
+  "underlying" | "premiumPct" | "gapWithheld" | "gold" | "liquidityUsd" | "holders" | "ticker" | "regime" | "because" | "session" | "gapAtClose" | "drift" | "sameShare"
 >;
 
-/** Share price, premium and its label, the market session, the gap at the last close, how far the
- *  token moves while the market is shut and other tokens on the same share, for tokenized assets;
+/** Share price (the price of gold for a gold token), premium and its label, the market session, the gap at
+ *  the last close, how far the token moves while the market is shut and other tokens on the same share, for tokenized assets;
  *  Solana liquidity and holders for any token with a Solana address. Whatever can't be loaded stays null. */
 export async function getMarketExtras(d: AssetDetail): Promise<Extras> {
   const ticker = await tickerOf(d);
-  const session = usMarketSession();
+  // A token of one troy ounce of gold has no share; CoinGecko's tokenized gold category names it.
+  const gold = ticker === null && d.world === "rwa" && (await getGoldTokenIds().then((ids) => ids.has(d.id), () => false));
+  const session = gold ? goldMarketSession() : usMarketSession();
   const [share, onchain, history] = await Promise.all([
     ticker ? getSharePrice(ticker).catch(() => null) : null,
     d.solanaAddress ? getSolanaTokenStats(d.solanaAddress).catch(() => null) : null,
@@ -218,10 +233,23 @@ export async function getMarketExtras(d: AssetDetail): Promise<Extras> {
 
   let underlying: UnderlyingQuote | null = null;
   let premiumPct: number | null = null;
-  if (ticker && share) {
+  let gapWithheld = false;
+  const xau = d.prices?.xau ?? 0;
+  if (gold) {
+    // The token's price in ounces of gold came in the same response as its dollar price.
+    if (d.price != null && xau > 0) {
+      const { goldUsd, gap } = goldGap({ usd: d.price, xau });
+      gapWithheld = Math.abs(gap) > maxGoldGap();
+      if (!gapWithheld) {
+        underlying = { symbol: "XAU", label: "Per troy ounce, via CoinGecko", price: goldUsd, basis: "spot", asOf: null, previousClose: null };
+        premiumPct = gap;
+      }
+    }
+  } else if (ticker && share) {
     const gap = d.price != null ? gapPct(d.price, share.price) : null;
     // Too wide a gap means a unit mismatch (see MAX_GAP_PCT), so neither number is shown.
-    if (gap == null || Math.abs(gap) <= maxGap(d)) {
+    gapWithheld = gap != null && Math.abs(gap) > maxGap(d);
+    if (!gapWithheld) {
       underlying = {
         symbol: ticker,
         label: "US market, via Finnhub",
@@ -238,12 +266,14 @@ export async function getMarketExtras(d: AssetDetail): Promise<Extras> {
   return {
     underlying,
     premiumPct,
+    gapWithheld,
+    gold,
     liquidityUsd: onchain?.liquidityUsd ?? null,
     holders: onchain?.holders ?? null,
     ticker,
     regime: label?.regime ?? null,
     because: label?.because ?? null,
-    session: ticker ? session : null,
+    session: gold || ticker ? session : null,
     gapAtClose: underlying && share && history ? gapAtLastClose(history, share, session, maxGap(d)) : null,
     drift: history ? closedDrift(history) : null,
     sameShare,
@@ -253,29 +283,50 @@ export async function getMarketExtras(d: AssetDetail): Promise<Extras> {
 /** How many named tokens one request can price, for the watchlist. */
 export const PREMIUM_IDS_LIMIT = 20;
 
-/** Tokenized assets next to the share each tracks: the largest ones (see PREMIUM_LIMIT), or the
- *  ones named in `ids`. Tokens without a known ticker, or whose share price didn't load, are left out. */
+/** Tokenized assets next to the share each tracks, or for a gold token the price of gold: the largest ones
+ *  (see PREMIUM_LIMIT), or the largest PREMIUM_IDS_LIMIT of the tokenized ones named in `ids`, so crypto in a
+ *  watchlist takes no places. Tokens with no known ticker that aren't gold, or whose price to compare with
+ *  didn't load, are left out. */
 export async function getPremiums(assets: Asset[], { ids, session = usMarketSession() }: { ids?: string[]; session?: MarketSession } = {}): Promise<PremiumRow[]> {
   if (!FINNHUB_KEY) return [];
-  const wanted = ids ? new Set(ids.slice(0, PREMIUM_IDS_LIMIT)) : null;
+  const wanted = ids ? new Set(ids) : null;
   const candidates = assets.filter((a) => a.world === "rwa" && a.price != null && a.price > 0 && (!wanted || wanted.has(a.id)));
-  const tickers = await Promise.all(candidates.map((a) => tickerOf(a)));
+  const [tickers, goldIds] = await Promise.all([
+    Promise.all(candidates.map((a) => tickerOf(a))),
+    getGoldTokenIds().catch(() => null),
+  ]);
   const picks = candidates
-    .map((a, i) => ({ a, ticker: tickers[i] }))
-    .filter((x): x is { a: Asset; ticker: string } => x.ticker !== null)
+    .map((a, i) => ({ a, ticker: tickers[i], gold: tickers[i] === null && !!goldIds?.has(a.id) }))
+    .filter((x) => x.ticker !== null || x.gold)
     .sort((x, y) => (y.a.marketCap ?? 0) - (x.a.marketCap ?? 0))
     .slice(0, wanted ? PREMIUM_IDS_LIMIT : PREMIUM_LIMIT);
-  const quotes = await Promise.all(picks.map((x) => getSharePrice(x.ticker).catch(() => null)));
+  const goldSession = goldMarketSession();
+  const [quotes, goldQuotes] = await Promise.all([
+    Promise.all(picks.map((x) => (x.ticker ? getSharePrice(x.ticker).catch(() => null) : null))),
+    getGoldQuotes(picks.filter((x) => x.gold).map((x) => x.a.id)).catch(() => new Map<string, GoldQuote>()),
+  ]);
   const rows: PremiumRow[] = [];
-  picks.forEach(({ a, ticker }, i) => {
+  picks.forEach(({ a, ticker, gold }, i) => {
+    if (gold) {
+      const q = goldQuotes.get(a.id);
+      if (!q) return;
+      const { goldUsd, gap } = goldGap(q);
+      if (Math.abs(gap) > maxGoldGap()) return;
+      const { regime, because } = gapLabel(gap, { marketOpen: goldSession.open, volume24h: a.volume });
+      rows.push({
+        id: a.id, name: a.name, symbol: a.symbol, image: a.image, ticker: "XAU", basis: "spot", price: q.usd, share: goldUsd, premiumPct: gap, asOf: null,
+        volume: a.volume, regime, because,
+      });
+      return;
+    }
     const q = quotes[i];
     const price = a.price as number;
-    if (!q) return;
+    if (!ticker || !q) return;
     const premiumPct = gapPct(price, q.price);
     if (Math.abs(premiumPct) > maxGap(a)) return;
     const { regime, because } = gapLabel(premiumPct, { marketOpen: session.open, volume24h: a.volume });
     rows.push({
-      id: a.id, name: a.name, symbol: a.symbol, image: a.image, ticker, price, share: q.price, premiumPct, asOf: q.asOf,
+      id: a.id, name: a.name, symbol: a.symbol, image: a.image, ticker, basis: "share", price, share: q.price, premiumPct, asOf: q.asOf,
       volume: a.volume, regime, because,
     });
   });

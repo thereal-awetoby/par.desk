@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { Asset, AssetKind, PremiumRow } from "@/lib/types";
 import { usd, compact } from "@/lib/format";
 import { toggleWatch, useWatchlist } from "@/lib/watchlist";
-import { usePremiums, type Premiums } from "@/lib/premiums";
+import { gapTitle, usePremiums, type Premiums } from "@/lib/premiums";
 import { fmtGap, gapFilterOf, REGIME_LABEL, TIGHT_PCT, WIDE_PCT, type GapFilter } from "@/lib/regime";
 import { nyClock, nyDayName } from "@/lib/market-hours";
 import type { MarketSession } from "@/lib/types";
@@ -43,7 +43,7 @@ function Premium({ a, row, state }: { a: Asset; row: PremiumRow | undefined; sta
   if (state.status === "loading") return <span className="skeleton prem-skel" aria-hidden="true" />;
   if (!row) return <span className="delta flat">—</span>;
   return (
-    <span className="prem" title={`${REGIME_LABEL[row.regime]}: token ${usd(row.price)}, ${row.ticker} share ${usd(row.share)}`}>
+    <span className="prem" title={gapTitle(row)}>
       <GapDot regime={row.regime} />
       <span className="sr-only">{REGIME_LABEL[row.regime]}, </span>
       {fmtGap(row.premiumPct)}
@@ -59,16 +59,18 @@ const GAP_FILTERS: { key: GapFilter | "all"; label: string }[] = [
   { key: "dislocated", label: "Dislocated" },
 ];
 
-/** One line on where the US market is, since every gap is read against it. */
-function SessionNote({ session }: { session: MarketSession }) {
+/** One line on where the US market is, since every gap is read against it. Gold tokens are read against
+ *  gold instead, which has its own hours. */
+function SessionNote({ session, gold }: { session: MarketSession; gold: boolean }) {
   const now = Date.now();
+  const goldNote = gold ? " Gold tokens are compared with the gold price, which is shut from Friday 5:00 PM to Sunday 6:00 PM ET." : "";
   if (session.open && session.closesAt) {
-    return <p className="gap-session">US market open until {nyClock(session.closesAt)}. Gaps compare each token with the live share price.</p>;
+    return <p className="gap-session">US market open until {nyClock(session.closesAt)}. Gaps compare each token with the live share price.{goldNote}</p>;
   }
   return (
     <p className="gap-session">
       US market closed until {nyDayName(session.nextOpen, now)} {nyClock(session.nextOpen)}. Gaps compare each token with{" "}
-      {nyDayName(session.lastClose, now) === "today" ? "today’s" : `${nyDayName(session.lastClose, now)}’s`} close.
+      {nyDayName(session.lastClose, now) === "today" ? "today’s" : `${nyDayName(session.lastClose, now)}’s`} close.{goldNote}
     </p>
   );
 }
@@ -257,7 +259,7 @@ export default function MarketsExplorer({
 
       {gapOn && gapCounts.all > 0 && premiums.status === "ready" && (
         <div className="gap-bar">
-          <div className="chips" role="group" aria-label="Filter by gap to the share">
+          <div className="chips" role="group" aria-label="Filter by gap to the share or gold price">
             {GAP_FILTERS.map((f) => (
               <button
                 key={f.key}
@@ -272,7 +274,7 @@ export default function MarketsExplorer({
               </button>
             ))}
           </div>
-          <SessionNote session={premiums.session} />
+          <SessionNote session={premiums.session} gold={premiums.rows.some((r) => r.basis === "spot")} />
         </div>
       )}
 
@@ -299,7 +301,7 @@ export default function MarketsExplorer({
                   {th("name", "Asset")}
                   <th className="hide-mobile">Type</th>
                   {th("price", "Price", "num")}
-                  {showPremium && th("premium", "Premium", "num hide-mobile", "Token price against the latest US price of the share it tracks")}
+                  {showPremium && th("premium", "Premium", "num hide-mobile", "Token price against the latest US price of the share it tracks, or the price of gold for a gold token")}
                   {th("change24h", "24h", "num hide-mobile")}
                   {th("change7d", "7d", "num hide-mobile")}
                   {th("change30d", "30d", "num hide-mobile")}
@@ -389,7 +391,7 @@ export default function MarketsExplorer({
             <span className="table-note">
               Prices in USD.
               {showPremium && premiums.status === "ready" && (
-                <span className="hide-mobile"> Premium compares each of the {premiums.limit} largest tokens with its US share price.</span>
+                <span className="hide-mobile"> Premium compares each of the {premiums.limit} largest tokens with its US share price, or with the price of gold.</span>
               )}
             </span>
           </div>
