@@ -39,7 +39,7 @@ Each gap gets a label:
 
 ### Cost to trade
 
-Par asks Jupiter for a quote to buy $1,000 and $5,000 of the token with USDC, then to sell the same tokens straight back. The difference between what goes in and what comes back is the round-trip cost, and half of it is the cost each way. Jupiter's 0.1% fee is included; Solana network fees are not. If other tokens track the same share, they are listed below with their gap, 24-hour volume and liquidity on Solana.
+Par asks Jupiter for a quote to buy $1,000 and $5,000 of the token with USDC, then to sell the same tokens straight back. The difference between what goes in and what comes back is the round-trip cost. The estimated cost each way assumes both sides cost the same, compounding across the round trip. Jupiter's quoted fees are included; Solana network fees are not. If other tokens track the same share, they are listed below with their gap, 24-hour volume and liquidity on Solana.
 
 ![Cost to trade NVIDIA xStock, and the three NVDA tokens](docs/screenshots/cost-to-trade.webp)
 
@@ -58,9 +58,11 @@ The screenshots show the site's data on 6 December 2026.
 Requires Node.js 20.9 or later.
 
 ```bash
-git clone https://github.com/thereal-awetoby/stockchain.git
-cd stockchain
-npm install
+git clone https://github.com/thereal-awetoby/par.desk.git
+cd par.desk
+npm ci
+# Optional: configure API keys (see below)
+cp apps/web/.env.example apps/web/.env.local
 npm run dev
 ```
 
@@ -70,21 +72,27 @@ For a production build, run `npm run build`, then `npm start`. `npm run typechec
 
 ### API keys
 
-Par runs without any keys, but each one adds data or raises a limit. Put them in `apps/web/.env.local`:
-
-```bash
-COINGECKO_API_KEY=
-FINNHUB_API_KEY=
-JUPITER_API_KEY=
-```
+The copy command above creates `apps/web/.env.local` from the empty example. Edit that file to add any keys you have; leave a value blank if you do not have one. All keys are optional. Never commit `.env.local` or share your keys. Restart the server after changing them.
 
 | Variable | With it | Without it |
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | Higher CoinGecko rate limits. Demo and paid keys both work. | CoinGecko's keyless API, which allows fewer requests |
-| `FINNHUB_API_KEY` | Share prices, and with them gaps and labels. A free key works. | No share prices or gaps; the rest of the site works |
+| `FINNHUB_API_KEY` | Share prices, and with them stock and ETF gaps and labels. A free key works. | No share prices or stock/ETF gaps; other data can still load |
 | `JUPITER_API_KEY` | Jupiter allows 60 quotes a minute instead of 30. A free key works. | 30 quotes a minute, shared with anything else calling from the same server address |
 
-The keys are read on the server only.
+The keys are read on the server only. Data availability and rate limits depend on the provider; without a Finnhub key the premiums API also reports itself as unavailable. A production build fetches Google Fonts and requires network access.
+
+## How CoinGecko API is used
+
+Par's server uses CoinGecko's market and coin endpoints for tokenized asset lists, prices, market caps, volumes, price history and converter currencies. It combines tokenized categories with CoinGecko's platform list to identify Solana mint addresses; the RWA endpoints can also match tokens to their underlying stock or fund. CoinGecko's tokenized gold category and USD/XAU prices support gold comparisons. Its on-chain Solana token endpoints supply liquidity and holder counts when available.
+
+The comparison chart indexes CoinGecko price history to 100. Responses are cached in memory for periods appropriate to the data; details are in the table below. A CoinGecko key is optional: the server uses the public API without one, or the appropriate Demo/Pro host and header with a key. Data can be delayed, missing or rate-limited. Finnhub supplies US share prices separately, and Jupiter supplies trade quotes.
+
+## How Solana is used
+
+Par focuses on tokens with Solana mint addresses from CoinGecko, and shows the token's available Solana liquidity and holder data. For the trade-cost estimate, the server asks Jupiter for a quote to swap Solana USDC into a token and another quote to swap the received amount back. The estimate includes quoted swap fees and price impact but excludes Solana network fees.
+
+These are informational quotes only: Par does not connect a wallet, sign or submit transactions, deploy a Solana program, or require an RPC endpoint. The app does not mint or custody tokens. CoinGecko market data may aggregate activity across chains and venues, so it is not necessarily Solana-only.
 
 ## How it's built
 
@@ -112,6 +120,6 @@ apps/web/
 
 ## Disclaimer
 
-Par is for information only and is not financial advice. A tokenized stock is not the share itself, and its price can move away from the share's.
+Par is for information only and is not financial advice. Token structures and rights differ by issuer, and token prices can move away from their reference prices.
 
 Built by Builder Toby ([thereal-awetoby](https://github.com/thereal-awetoby)) and Pinnacle ([PinnacleCryptNG](https://github.com/PinnacleCryptNG)).
